@@ -1,6 +1,6 @@
 # Đăng ký phát sóng file 4K
 
-Web FastAPI + SQLite cho Đài truyền hình, quy trình:
+Web FastAPI + SQLite (tùy chọn đồng bộ SQL Server, xem [docs/sql server.md](docs/sql%20server.md)) cho Đài truyền hình, quy trình:
 
 1. **Kỹ thuật** — Check file (thông số + MD5 trên file gốc) → Upload lên storage
 2. **Ban phụ trách + Biên tập viên** — xem file bằng player, đánh giá Đạt / Không đạt

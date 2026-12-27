@@ -9,6 +9,7 @@ from fastapi.responses import RedirectResponse
 from app import config
 from app.db import get_db, get_settings, set_setting
 from app.security import hash_password, require_roles
+from app.services import mssql_sync
 from app.services.importer import import_users_csv
 from app.services.storage import get_storage
 from app.web import render
@@ -128,7 +129,7 @@ def reimport(user: dict = Depends(admin_only), conn: sqlite3.Connection = Depend
 @router.get("/settings")
 def settings_page(request: Request, user: dict = Depends(admin_only),
                   conn: sqlite3.Connection = Depends(get_db), msg: str = ""):
-    return render(request, "admin_settings.html", user, s=get_settings(conn), msg=msg)
+    return render(request, "admin_settings.html", user, s=get_settings(conn), msg=msg, db=mssql_sync.status())
 
 
 @router.post("/settings")

@@ -9,7 +9,7 @@ from app import config
 from app.db import db_session, init_db
 from app.routers import admin, auth, files, media_stream, review, tickets
 from app.routers import print as print_router
-from app.services import upload
+from app.services import mssql_sync, upload
 from app.security import LoginRequired, resolve_sso_user
 from app.services.importer import ensure_admins, import_users_csv
 from app.web import render
@@ -19,12 +19,14 @@ from htv_sso_fastapi import init_sso
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     init_db()
+    mssql_sync.start()  # nap du lieu tu SQL Server truoc; loi thi dung SQLite local
     with db_session() as conn:  # lan chay dau: tu nap user tu CSV
         if conn.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None and config.USERS_CSV.exists():
             import_users_csv(conn)
         ensure_admins(conn)  # moi lan khoi dong: dam bao cac tai khoan trong ADMIN_USERS co quyen admin
     upload.cleanup_incomplete()  # don file tam cua cac upload bi dut
     yield
+    mssql_sync.stop()
 
 
 class NoCacheStaticFiles(StaticFiles):

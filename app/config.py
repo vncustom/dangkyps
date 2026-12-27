@@ -30,6 +30,16 @@ DB_PATH = _path("DB_PATH", "data/dkps.db")
 DATA_DIR = DB_PATH.parent
 TMP_DIR = DATA_DIR / "tmp"
 LOCAL_STORAGE_DIR = DATA_DIR / "storage"
+# SQL Server (ban chinh, dong bo voi SQLite) - xem docs/sql server.md. De trong MSSQL_SERVER = chi dung SQLite.
+MSSQL_SERVER = os.environ.get("MSSQL_SERVER", "")               # vd 10.1.1.211,1433
+MSSQL_DATABASE = os.environ.get("MSSQL_DATABASE", "DangKyPhatSong")
+MSSQL_USER = os.environ.get("MSSQL_USER", "web_htv")            # de trong = dang nhap bang tai khoan Windows
+MSSQL_PASSWORD = os.environ.get("MSSQL_PASSWORD", "")           # chi dat trong .env, khong ghi vao ma nguon
+MSSQL_DRIVER = os.environ.get("MSSQL_DRIVER", "ODBC Driver 18 for SQL Server")
+MSSQL_TRUST_CERT = os.environ.get("MSSQL_TRUST_CERT", "1") == "1"   # chung chi tu ky cua SQL Server
+MSSQL_TIMEOUT = int(os.environ.get("MSSQL_TIMEOUT", "5"))           # giay cho khi ket noi
+MSSQL_SYNC_SECONDS = float(os.environ.get("MSSQL_SYNC_SECONDS", "3"))
+MSSQL_RETRY_SECONDS = float(os.environ.get("MSSQL_RETRY_SECONDS", "30"))
 # Folder rieng tren storage (cung cap voi cac folder don vi) chua thumbnail va proxy
 THUMB_FOLDER = "thumbs"
 PROXY_FOLDER = "proxy"

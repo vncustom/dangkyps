@@ -43,6 +43,8 @@ def main() -> None:
     if args.with_local_storage:
         print("      va TOAN BO", config.LOCAL_STORAGE_DIR)
     print("Se GIU: user, vai tro, cau hinh storage. Hay chac chan app DA DUNG va da backup.")
+    if config.MSSQL_SERVER:
+        print("Luu y: viec xoa se duoc dong bo len SQL Server o lan chay app tiep theo.")
     if not args.yes and input("Go XOA de tiep tuc: ").strip() != "XOA":
         print("Da huy.")
         return

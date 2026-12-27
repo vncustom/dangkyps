@@ -112,6 +112,8 @@ Các giá trị **bắt buộc đổi** so với máy dev:
 
 ## 4. Xóa dữ liệu test trước khi chạy thật
 
+> Nếu đã bật SQL Server (xem `sql server.md`), xóa file `data\dkps.db` không xóa dữ liệu vì app nạp lại từ SQL Server. Xem mục 5 của tài liệu đó.
+
 Dữ liệu test nằm ở:
 
 | Nơi | Chứa |

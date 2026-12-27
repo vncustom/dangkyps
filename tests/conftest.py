@@ -8,6 +8,7 @@ _TMP = pathlib.Path(tempfile.mkdtemp(prefix="dkps_test_"))
 os.environ["DB_PATH"] = str(_TMP / "data" / "dkps.db")
 os.environ["STORAGE_TYPE"] = "local"
 os.environ["SECRET_KEY"] = "test-secret"
+os.environ["MSSQL_SERVER"] = ""   # test khong duoc dung SQL Server that khai bao trong .env
 os.environ["FORCE_PASSWORD_CHANGE"] = "0"
 os.environ["ALLOW_PASSWORD_CHANGE"] = "1"   # test chuc nang doi mat khau; test rieng kiem tra truong hop tat
 SSO_SECRET = "test-sso-shared-secret-0123456789abcdef"

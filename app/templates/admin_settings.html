@@ -27,4 +27,17 @@
       <button type="submit" name="action" value="test" class="secondary">Kiểm tra kết nối</button></p>
   </form>
 </div>
+{% if db %}
+<div class="panel" style="max-width:720px">
+  <h2>Cơ sở dữ liệu</h2>
+  {% if not db.enabled %}
+  <p class="muted">Đang dùng SQLite local (chưa cấu hình SQL Server trong <code>.env</code>).</p>
+  {% elif db.ok %}
+  <div class="alert ok">Đã kết nối SQL Server {{ db.server }} / {{ db.database }}. Đồng bộ lần cuối: {{ db.last_sync }}.</div>
+  {% else %}
+  <div class="alert error">Không kết nối được SQL Server {{ db.server }} — đang dùng SQLite local. {{ db.error }}</div>
+  {% endif %}
+  {% if db.enabled %}<p class="muted">Số thay đổi chờ đẩy lên SQL Server: {{ db.pending }}</p>{% endif %}
+</div>
+{% endif %}
 {% endblock %}
