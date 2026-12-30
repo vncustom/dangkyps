@@ -29,6 +29,8 @@ Mục lục
 
 ## 2. Chép source code sang server chính thức
 
+> Chuyển từ máy test sang **10.1.1.211**: làm theo [chuyen server 10.1.1.211.md](chuyen%20server%2010.1.1.211.md).
+
 ### 2.1 Cần chép gì, không chép gì
 
 | Chép | Không chép |
@@ -69,7 +71,7 @@ Sau khi chép source (và `ffmpeg\`, file CSV nếu có), **bấm đúp `setup.b
 
 Cuối cùng setup in địa chỉ truy cập và các việc còn lại làm trên web (mục 5). Máy không có quyền Administrator: `setup.bat /user` (chỉ làm bước 1–5, không firewall, không tự chạy khi bật máy).
 
-Server **không có internet**: chép sẵn `ffmpeg\`, cài Python (all users) thủ công, và trên máy có mạng chạy `python -m pip download -r requirements.txt -d wheels` rồi chép thư mục `wheels` vào thư mục app (cùng phiên bản Python / kiến trúc) – `setup.bat` sẽ tự dùng `wheels`.
+Server **không có internet**: chép sẵn `ffmpeg\`, cài Python (all users) thủ công, và trên máy có mạng chạy `python -m pip wheel -r requirements.txt -w wheels` rồi chép thư mục `wheels` vào thư mục app (cùng phiên bản Python / kiến trúc) – `setup.bat` sẽ tự dùng `wheels`.
 
 Cài thủ công (nếu không dùng `setup.bat`):
 

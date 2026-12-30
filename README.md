@@ -67,6 +67,7 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 | File | Nội dung |
 |---|---|
 | [`docs/van hanh.md`](docs/van%20hanh.md) | Cài đặt server, **đưa vào production sau giai đoạn test** (mục 4), backup, cập nhật, sự cố |
+| [`docs/chuyen server 10.1.1.211.md`](docs/chuyen%20server%2010.1.1.211.md) | Chuyển từ máy test sang server chính thức, sửa `.env` |
 | [`docs/sql server.md`](docs/sql%20server.md) | Đồng bộ SQL Server |
 | [`docs/doi-tac-api.md`](docs/doi-tac-api.md), [`docs/doi-tac-du-lieu.md`](docs/doi-tac-du-lieu.md) | Gửi cho đối tác: cách gọi API, trường đọc / ghi |
 
