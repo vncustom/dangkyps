@@ -80,7 +80,7 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
   Admin thấy tất cả, gán vai trò ở trang **Người dùng**, đặt lại mật khẩu, cấu hình **Storage**, tìm / xóa video cũ và bật tự dọn ở trang **Dọn video** ([hướng dẫn](docs/van%20hanh.md), mục 7.9).
   Vì cấp lại khi khởi động nên bỏ tick admin của các tài khoản này trên giao diện chỉ có tác dụng đến lần restart sau; muốn bỏ hẳn thì sửa `ADMIN_USERS`.
 - **Vai trò chức năng gán trong app** (trang Người dùng): `mod` (MOD), `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in).
-- **MOD** hỗ trợ admin: có quyền của Ban phụ trách (mọi đơn vị), Kỹ thuật, Biên tập viên, Thư ký và đăng ký **Máy đối tác**, nhưng **không** vào được trang Người dùng, Storage và Dọn video.
+- **MOD** hỗ trợ admin: có quyền của Ban phụ trách (mọi đơn vị), Kỹ thuật, Biên tập viên, Thư ký và đăng ký **Máy đối tác**, nhưng **không** vào được trang Người dùng, Storage và Dọn video, và **không** đổi được file đã nạp vào phiếu (chỉ admin).
 - **Ban phụ trách** suy ra từ cột `ds_vai_tro` của CSV (`truong_ban`, `pho_ban`, `truong_phong`, `pho_phong`); chỉ duyệt file thuộc đơn vị của mình (`ds_ban` được quy đổi sang tên đơn vị chính thức qua `DS_BAN_TO_UNIT` trong `app/config.py`).
 - File được lập phiếu khi **cả** Ban phụ trách và Biên tập viên đánh giá Đạt; mỗi file chỉ gắn vào một phiếu.
 

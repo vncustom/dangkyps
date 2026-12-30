@@ -13,6 +13,7 @@ from app.web import render
 
 router = APIRouter()
 thu_ky = require_roles("thu_ky")
+admin_only = require_roles()   # doi file cua phieu: chi admin (MOD cung khong)
 
 TICKET_SELECT = """
 SELECT t.*, f.file_name, f.video_format, f.md5, f.duration_tc, f.size_bytes, f.thumb_path, f.status AS file_status
@@ -166,7 +167,7 @@ def ticket_attach(so_phieu: int, file_id: int = Form(...), user: dict = Depends(
                   conn: sqlite3.Connection = Depends(get_db)):
     t = _get_ticket(conn, so_phieu)
     if t["file_id"]:
-        raise HTTPException(400, "Phiếu đã có file, hãy bỏ file ra trước khi nạp file khác")
+        raise HTTPException(400, "Phiếu đã có file, chỉ admin mới bỏ ra để nạp file khác được")
     f = domain.get_file(conn, file_id)
     if not f or f["status"] != "ready":
         raise HTTPException(404, "Không tìm thấy file")
@@ -182,7 +183,7 @@ def ticket_attach(so_phieu: int, file_id: int = Form(...), user: dict = Depends(
 
 
 @router.post("/tickets/{so_phieu}/detach")
-def ticket_detach(so_phieu: int, user: dict = Depends(thu_ky),
+def ticket_detach(so_phieu: int, user: dict = Depends(admin_only),
                   conn: sqlite3.Connection = Depends(get_db)):
     t = _get_ticket(conn, so_phieu)
     if t["file_id"]:

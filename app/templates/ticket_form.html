@@ -62,7 +62,8 @@
 {% if t.file_id %}
 <div class="panel row">
   <span><b>File {{ t.file_id }}</b> · {{ t.file_name }} · <span class="mono">{{ t.md5 }}</span></span>
-  <form method="post" action="/tickets/{{ t.so_phieu }}/detach" style="margin-left:auto" onsubmit="return confirm('Bỏ file ra khỏi phiếu?')"><button class="danger" type="submit">Bỏ file ra khỏi phiếu</button></form>
+  {% if 'admin' in user.roles %}<form method="post" action="/tickets/{{ t.so_phieu }}/detach" style="margin-left:auto" onsubmit="return confirm('Bỏ file ra khỏi phiếu?')"><button class="danger" type="submit">Bỏ file ra khỏi phiếu</button></form>
+  {% else %}<span class="muted" style="margin-left:auto">Đã nạp file. Cần đổi file, liên hệ admin.</span>{% endif %}
 </div>
 {% else %}
 <div class="table-wrap"><table>
@@ -72,7 +73,7 @@
   <tr><td><b>{{ f.file_id }}</b></td>
     <td>{% if f.thumb_path %}<img class="thumb" src="/media/{{ f.file_id }}/thumb" alt="">{% endif %}</td>
     <td>{{ f.file_name }}</td><td><span class="badge format">{{ f.video_format }}</span></td><td class="mono">{{ f.md5 }}</td><td class="mono">{{ f.duration_tc }}</td><td>{{ f.unit }}</td>
-    <td><form method="post" action="/tickets/{{ t.so_phieu }}/attach"><input type="hidden" name="file_id" value="{{ f.file_id }}"><button class="ok" type="submit">Nạp file vào phiếu</button></form></td></tr>
+    <td><form method="post" action="/tickets/{{ t.so_phieu }}/attach" onsubmit="return confirm('Nạp File {{ f.file_id }} vào phiếu {{ t.so_phieu }}? Sau khi nạp, chỉ admin mới đổi được.')"><input type="hidden" name="file_id" value="{{ f.file_id }}"><button class="ok" type="submit">Nạp file vào phiếu</button></form></td></tr>
   {% else %}<tr><td colspan="8" class="muted">Chưa có file nào đã kiểm duyệt Đạt và chưa gắn phiếu.</td></tr>{% endfor %}
   </tbody>
 </table></div>

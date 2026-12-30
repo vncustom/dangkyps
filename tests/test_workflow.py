@@ -316,7 +316,7 @@ def test_proxy_renamed_with_assetform_id_on_attach(login, sample_videos):
     assert sec.post(f"/tickets/{so}/edit", data=form).status_code == 303
     assert proxy_path() == f"proxy/AF88_{name}"
     # bo file ra khoi phieu -> ten proxy tro ve nhu luc upload
-    assert sec.post(f"/tickets/{so}/detach").status_code == 303
+    assert login("admin").post(f"/tickets/{so}/detach").status_code == 303
     assert proxy_path() == base and (config.LOCAL_STORAGE_DIR / base).exists()
     # xoa file -> xoa luon thumb va proxy tren storage
     assert tech.post(f"/files/{fid}/delete").status_code == 303
@@ -356,8 +356,13 @@ def test_review_permissions_and_rules(login, sample_videos):
     assert tech.post(f"/files/{fid}/delete").status_code == 400
     so2 = new_ticket(sec, assetform_id="1").headers["location"].rsplit("/", 1)[1]
     assert sec.post(f"/tickets/{so2}/attach", data={"file_id": fid}).status_code == 400
-    # bo file ra -> gan lai duoc
-    assert sec.post(f"/tickets/{so}/detach").status_code == 303
+    # da nap thi thu ky khong doi duoc; chi admin bo file ra, sau do gan lai duoc
+    assert "Bỏ file ra khỏi phiếu" not in sec.get(f"/tickets/{so}").text
+    assert sec.post(f"/tickets/{so}/detach").status_code == 403
+    assert sec.post(f"/tickets/{so2}/attach", data={"file_id": fid}).status_code == 400   # van con o phieu cu
+    admin = login("admin")
+    assert "Bỏ file ra khỏi phiếu" in admin.get(f"/tickets/{so}").text
+    assert admin.post(f"/tickets/{so}/detach").status_code == 303
     assert sec.post(f"/tickets/{so2}/attach", data={"file_id": fid}).status_code == 303
 
 
@@ -555,6 +560,8 @@ def test_mod_has_business_roles_but_no_admin_pages(login, sample_videos):
         so = new_ticket(mod).headers["location"].rsplit("/", 1)[1]
         assert mod.post(f"/tickets/{so}/attach", data={"file_id": fid}).status_code == 303
         assert mod.get(f"/print/{so}").status_code == 200
+        assert mod.post(f"/tickets/{so}/detach").status_code == 403   # doi file cua phieu: chi admin
+        assert "Bỏ file ra khỏi phiếu" not in mod.get(f"/tickets/{so}").text
         home = mod.get("/").text
         assert 'href="/files"' in home and "/admin/" not in home
         assert mod.get("/admin/users").status_code == 403

@@ -246,7 +246,7 @@ Quy tắc quan trọng:
 
 1. **Kỹ thuật**: chọn loại **File HD** (mặc định, `.mxf`) hoặc **File 4K** (`.mp4`) → chọn file → chọn **Đơn vị (ban phụ trách duyệt)** (bắt buộc) → **Check file** → xem kết quả → **Upload**. File upload xong nằm ở `<FTP_BASE_DIR>\<TenDonViKhongDau>\<HD|4K>\<tên file>`, ví dụ `BanChuyendeKhoagiao\HD\abc.mxf`.
 2. **Ban phụ trách + Biên tập viên**: vào trang duyệt, xem file, chọn Đạt / Không đạt (Không đạt bắt buộc nhận xét).
-3. **Thư ký**: tạo phiếu, chọn file đã được **cả hai** đánh giá Đạt, in phiếu.
+3. **Thư ký**: tạo phiếu, chọn file đã được **cả hai** đánh giá Đạt, in phiếu. File đã nạp vào phiếu thì **chỉ admin** mới bỏ ra được (MOD và Thư ký không đổi được); cần đổi file thì báo admin.
 4. **AssetForm ID**: thư ký bấm **Cấp ID Etere** (cần có Tên chương trình và Thể loại) hoặc tự gõ. Khi đang chờ đối tác, trang phiếu và danh sách phiếu **tự hiện ID** sau vài giây, không cần F5.
 
 Lưu ý cho kỹ thuật: upload gửi nguyên file một lần – **không đóng tab / không để máy ngủ** trong lúc upload. Nếu mất kết nối phải Upload lại từ đầu. Mỗi lần Upload cần Check trước (MD5 lấy từ lúc Check).
@@ -316,7 +316,7 @@ Khi chạy tự động:
 **Xóa theo tiêu chí:** lọc theo ngày upload, "cũ hơn N ngày", kết quả duyệt, đã gắn phiếu hay chưa, loại HD/4K, đơn vị, tên file → **Tìm** → tick các file → **Xóa video đã chọn**.
 
 - Chỉ xóa **file video** (gốc và proxy) trên storage, **không khôi phục được**. Thông tin file, thumbnail, kết quả duyệt, phiếu vẫn còn; trang duyệt và phiếu báo "Video đã được xóa".
-- Không xóa được video của phiếu có ngày phát sóng **từ hôm nay trở đi**, và file đang xử lý. Cần xóa thì bỏ file ra khỏi phiếu trước.
+- Không xóa được video của phiếu có ngày phát sóng **từ hôm nay trở đi**, và file đang xử lý. Cần xóa thì admin bỏ file ra khỏi phiếu trước.
 - File đã xóa video không nạp vào phiếu và không đổi kết quả duyệt được.
 - Nếu đã xóa tay file trên FTP, tick ô **File không còn trên storage…** để cập nhật lại danh sách. Nếu không tick mà app báo "Không thấy … trên storage", kiểm tra cấu hình ở trang Storage.
 
