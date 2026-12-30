@@ -19,10 +19,10 @@ KIND_LABELS = {"ban_phu_trach": "Ban phụ trách", "bien_tap_vien": "Biên tậ
 def allowed_kinds(user: dict, f: dict) -> list[str]:
     """Cac vai tro duyet user duoc phep thuc hien tren file f."""
     kinds = []
-    is_admin = "admin" in user["roles"]
-    if is_admin or ("ban_phu_trach" in user["roles"] and config.unit_of_ds_ban(user["ds_ban"]) == config.unit_of_ds_ban(f["unit"])):
+    every = bool(user["roles"] & {"admin", "mod"})   # duyet duoc moi don vi, ca hai vai tro
+    if every or ("ban_phu_trach" in user["roles"] and config.unit_of_ds_ban(user["ds_ban"]) == config.unit_of_ds_ban(f["unit"])):
         kinds.append("ban_phu_trach")
-    if is_admin or "bien_tap_vien" in user["roles"]:
+    if every or "bien_tap_vien" in user["roles"]:
         kinds.append("bien_tap_vien")
     return kinds
 

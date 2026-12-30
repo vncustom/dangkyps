@@ -33,4 +33,4 @@ def print_ticket(so_phieu: int, request: Request, user: dict = Depends(thu_ky),
     return render(request, "print.html", user, t=dict(t), f=dict(f) if f else None,
                   bp=reviews.get("ban_phu_trach"), btv=reviews.get("bien_tap_vien"),
                   tech={"name": _name(conn, f["tech_checked_by"]), "at": f["tech_checked_at"]} if f else None,
-                  don_vi=config.THE_LOAI.get(t["the_loai"], t["the_loai"]), segment_rows=6)
+                  don_vi=config.THE_LOAI_DON_VI.get(t["the_loai"], t["the_loai"]), segment_rows=6)

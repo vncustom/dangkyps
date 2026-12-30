@@ -38,7 +38,7 @@ class NoCacheStaticFiles(StaticFiles):
         return response
 
 
-app = FastAPI(title="Đăng ký phát sóng", lifespan=lifespan)
+app = FastAPI(title="Đăng ký Phát sóng TTPHTL", lifespan=lifespan)
 app.add_middleware(SessionMiddleware, secret_key=config.SECRET_KEY, same_site="lax",
                    max_age=12 * 3600, session_cookie="dkps_session")
 init_sso(app, secret_key=config.HTV_SSO_SECRET, sso_server_url=config.HTV_SSO_SERVER_URL,

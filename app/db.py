@@ -51,7 +51,8 @@ CREATE TABLE IF NOT EXISTS files (
     status TEXT NOT NULL DEFAULT 'processing',
     status_msg TEXT NOT NULL DEFAULT '',
     qc_result TEXT NOT NULL DEFAULT '',   -- PASS | FAIL (ket qua Check file luc upload)
-    qc_json TEXT NOT NULL DEFAULT ''      -- bao cao QC chi tiet (JSON)
+    qc_json TEXT NOT NULL DEFAULT '',     -- bao cao QC chi tiet (JSON)
+    video_format TEXT NOT NULL DEFAULT '4K'  -- HD | 4K (file cu truoc khi co HD deu la 4K)
 );
 CREATE INDEX IF NOT EXISTS idx_files_md5 ON files(md5);
 
@@ -65,7 +66,8 @@ CREATE TABLE IF NOT EXISTS uploads (
     created_at TEXT NOT NULL,
     md5 TEXT NOT NULL DEFAULT '',         -- MD5 tinh tu file goc luc Check (trinh duyet)
     qc_result TEXT NOT NULL DEFAULT '',
-    qc_json TEXT NOT NULL DEFAULT ''
+    qc_json TEXT NOT NULL DEFAULT '',
+    video_format TEXT NOT NULL DEFAULT '4K'
 );
 
 CREATE TABLE IF NOT EXISTS reviews (
@@ -153,6 +155,8 @@ _MIGRATIONS = [  # (bang, cot, DDL) - bo sung cot cho DB tao tu phien ban cu
     ("uploads", "md5", "TEXT NOT NULL DEFAULT ''"),
     ("uploads", "qc_result", "TEXT NOT NULL DEFAULT ''"),
     ("uploads", "qc_json", "TEXT NOT NULL DEFAULT ''"),
+    ("files", "video_format", "TEXT NOT NULL DEFAULT '4K'"),
+    ("uploads", "video_format", "TEXT NOT NULL DEFAULT '4K'"),
 ]
 
 

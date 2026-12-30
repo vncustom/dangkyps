@@ -1,7 +1,7 @@
 {# Macro player: render_player(f) voi f la dong files #}
 {% macro render_player(f) %}
 <div class="player" data-fps="{{ f.fps }}" data-duration="{{ f.duration_sec }}" data-duration-tc="{{ f.duration_tc }}"
-     {% if f.proxy_path and f.storage_path %}data-original="/media/{{ f.file_id }}/original"{% endif %}>
+     {% if f.proxy_path and f.storage_path and f.video_format != 'HD' %}data-original="/media/{{ f.file_id }}/original"{% endif %}>
   <video controls preload="metadata" src="/media/{{ f.file_id }}/{{ 'proxy' if f.proxy_path else 'original' }}" {% if f.thumb_path %}poster="/media/{{ f.file_id }}/thumb"{% endif %}></video>
   <div class="ctl">
     <button type="button" class="secondary prev-frame">⏮ -1 Frame</button>

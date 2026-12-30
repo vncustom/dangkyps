@@ -15,7 +15,7 @@ router = APIRouter()
 thu_ky = require_roles("thu_ky")
 
 TICKET_SELECT = """
-SELECT t.*, f.file_name, f.md5, f.duration_tc, f.size_bytes, f.thumb_path, f.status AS file_status
+SELECT t.*, f.file_name, f.video_format, f.md5, f.duration_tc, f.size_bytes, f.thumb_path, f.status AS file_status
 FROM tickets t LEFT JOIN files f ON f.file_id = t.file_id
 """
 

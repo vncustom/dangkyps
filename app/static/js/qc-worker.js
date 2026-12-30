@@ -1,6 +1,7 @@
 // Web Worker: Check file (doc metadata + tinh MD5 file goc) ma khong lam dung giao dien.
 // ?v=... cua worker duoc dung lai cho cac file import de tranh ban cu trong cache
-importScripts('/static/js/md5.js' + self.location.search, '/static/js/qc-core.js' + self.location.search);
+importScripts('/static/js/md5.js' + self.location.search, '/static/js/qc-mxf.js' + self.location.search,
+  '/static/js/qc-core.js' + self.location.search);
 
 self.onmessage = async (e) => {
   const { file, spec } = e.data;

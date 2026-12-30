@@ -9,11 +9,16 @@
   const checkBtn = document.getElementById('check-btn');
   const results = document.getElementById('qc-results');
   const specEl = document.getElementById('qc-spec');
-  const spec = JSON.parse(specEl.textContent);
+  const specs = JSON.parse(specEl.textContent);   // { HD: {...}, 4K: {...} }
+  const radios = [...form.querySelectorAll('input[name=video_format]')];
+  const filesLabel = document.getElementById('upload-files-label');
+  const FORMATS = { HD: { ext: '.mxf', accept: '.mxf' }, '4K': { ext: '.mp4', accept: '.mp4,video/mp4' } };
+  const format = () => (radios.find((r) => r.checked) || radios[0]).value;
+  const lock = (on) => { input.disabled = on; radios.forEach((r) => { r.disabled = on; }); };
   const workerUrl = specEl.dataset.worker || '/static/js/qc-worker.js';
 
   const fmtMB = (n) => (n / 1048576).toFixed(1) + ' MB';
-  const key = (f) => `${f.name}|${f.size}|${f.lastModified}`;
+  const key = (f) => `${format()}|${f.name}|${f.size}|${f.lastModified}`;
   const checked = new Map();   // key -> { md5, report }
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
@@ -66,16 +71,31 @@
         panel.innerHTML = `<b>${esc(file.name)}</b><div class="alert error" style="margin-top:8px">Check lỗi: ${esc(e.message || 'worker')}</div>`;
         worker.terminate(); resolve(false);
       };
-      worker.postMessage({ file, spec });
+      worker.postMessage({ file, spec: specs[format()] });
     });
   }
 
-  input.addEventListener('change', () => { results.innerHTML = ''; refreshButtons(); });
+  function applyFormat() {
+    const f = FORMATS[format()];
+    input.accept = f.accept;
+    filesLabel.textContent = `Chọn file ${f.ext} (${format()})`;
+    // bo file da chon khong dung duoi cua loai dang chon
+    const wrong = [...input.files].filter((x) => !x.name.toLowerCase().endsWith(f.ext));
+    if (wrong.length) {
+      input.value = '';
+      alert(`File ${format()} chỉ nhận đuôi ${f.ext}:\n${wrong.map((x) => '- ' + x.name).join('\n')}`);
+    }
+    results.innerHTML = '';
+    refreshButtons();
+  }
+
+  input.addEventListener('change', applyFormat);
+  radios.forEach((r) => r.addEventListener('change', () => { input.value = ''; applyFormat(); }));
   input.addEventListener('input', refreshButtons);
   unit.addEventListener('change', refreshButtons);
 
   checkBtn.addEventListener('click', async () => {
-    checkBtn.disabled = true; btn.disabled = true; input.disabled = true;
+    checkBtn.disabled = true; btn.disabled = true; lock(true);
     results.innerHTML = '';
     try {
       for (const file of input.files) {
@@ -86,7 +106,7 @@
         else renderReport(panel, checked.get(key(file)).report);
       }
     } finally {
-      input.disabled = false;
+      lock(false);
       refreshButtons();
     }
   });
@@ -126,7 +146,7 @@
     const init = await api('/api/upload/init', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        file_name: file.name, size: file.size, unit: unit.value,
+        file_name: file.name, size: file.size, unit: unit.value, video_format: format(),
         md5: chk.md5, qc: { result: chk.report.result, items: chk.report.items },
       }),
     });
@@ -149,7 +169,8 @@
     const files = [...input.files];
     const bad = files.filter((f) => checked.get(key(f)).report.result === 'FAIL');
     if (bad.length && !confirm(`Có ${bad.length} file KHÔNG ĐẠT một số thông số QC:\n${bad.map((f) => '- ' + f.name).join('\n')}\n\nVẫn Upload?`)) return;
-    btn.disabled = true; checkBtn.disabled = true; input.disabled = true;
+    btn.disabled = true; checkBtn.disabled = true;
+    radios.forEach((r) => { r.disabled = true; }); input.disabled = true;
     let failed = false;
     for (const file of files) {
       const row = document.createElement('div');
@@ -164,14 +185,20 @@
         row.querySelector('.progress > div').style.background = '#f0546a';
       }
     }
-    input.disabled = false; input.value = ''; results.innerHTML = ''; checked.clear();
+    lock(false); input.value = ''; results.innerHTML = ''; checked.clear();
     refreshButtons();
     if (!failed) setTimeout(() => location.reload(), 1500);
   });
 
   // Trinh duyet co the khoi phuc file da chon sau khi tai lai / quay lai trang (khong ban su kien change)
-  refreshButtons();
-  window.addEventListener('load', refreshButtons);
-  window.addEventListener('pageshow', refreshButtons);
+  const syncFormat = () => {   // trinh duyet co the khoi phuc ca loai file da chon
+    const f = FORMATS[format()];
+    input.accept = f.accept;
+    filesLabel.textContent = `Chọn file ${f.ext} (${format()})`;
+    refreshButtons();
+  };
+  syncFormat();
+  window.addEventListener('load', syncFormat);
+  window.addEventListener('pageshow', syncFormat);
   setTimeout(refreshButtons, 300);
 })();

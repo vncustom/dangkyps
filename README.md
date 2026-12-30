@@ -1,6 +1,6 @@
-# Đăng ký phát sóng file 4K
+# Đăng ký Phát sóng TTPHTL
 
-Web FastAPI + SQLite (tùy chọn đồng bộ SQL Server, xem [docs/sql server.md](docs/sql%20server.md)) cho Đài truyền hình, quy trình:
+Web FastAPI + SQLite (tùy chọn đồng bộ SQL Server, xem [docs/sql server.md](docs/sql%20server.md)) cho Đài truyền hình, phục vụ cả **File HD** (.mxf) và **File 4K** (.mp4), quy trình:
 
 1. **Kỹ thuật** — Check file (thông số + MD5 trên file gốc) → Upload lên storage
 2. **Ban phụ trách + Biên tập viên** — xem file bằng player, đánh giá Đạt / Không đạt
@@ -65,20 +65,21 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 - **Admin**: các tài khoản trong `ADMIN_USERS` (mặc định `admin` và `adminxe`) — được cấp quyền admin **mỗi lần app khởi động** nếu user có trong CSV/DB.
   Admin thấy tất cả, gán vai trò ở trang **Người dùng**, đặt lại mật khẩu, cấu hình **Storage**.
   Vì cấp lại khi khởi động nên bỏ tick admin của các tài khoản này trên giao diện chỉ có tác dụng đến lần restart sau; muốn bỏ hẳn thì sửa `ADMIN_USERS`.
-- **Vai trò chức năng gán trong app** (trang Người dùng): `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in).
+- **Vai trò chức năng gán trong app** (trang Người dùng): `mod` (MOD), `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in).
+- **MOD** hỗ trợ admin: có quyền của Ban phụ trách (mọi đơn vị), Kỹ thuật, Biên tập viên và Thư ký, nhưng **không** vào được trang Người dùng và Storage.
 - **Ban phụ trách** suy ra từ cột `ds_vai_tro` của CSV (`truong_ban`, `pho_ban`, `truong_phong`, `pho_phong`); chỉ duyệt file thuộc đơn vị của mình (`ds_ban` được quy đổi sang tên đơn vị chính thức qua `DS_BAN_TO_UNIT` trong `app/config.py`).
 - File được lập phiếu khi **cả** Ban phụ trách và Biên tập viên đánh giá Đạt; mỗi file chỉ gắn vào một phiếu.
 
 ## Check file (iCheck) và MD5
 
-Ở bước Upload, kỹ thuật chọn file → **Check file**: trình duyệt (Web Worker) đọc thông số MP4 và tính **MD5 trên file gốc** ngay tại máy kỹ thuật, hiện bảng 25 mục **PASS / FAIL / INFO**.
+Ở bước Upload, kỹ thuật chọn loại **File HD** (mặc định, chỉ nhận `.mxf`) hoặc **File 4K** (chỉ nhận `.mp4`) → chọn file → **Check file**: trình duyệt (Web Worker) đọc thông số và tính **MD5 trên file gốc** ngay tại máy kỹ thuật, hiện bảng **PASS / FAIL / INFO**.
 Kỹ thuật xem kết quả rồi mới bấm **Upload** (file có mục FAIL vẫn upload được sau khi xác nhận).
 
 - MD5 lưu vào CSDL (và in lên phiếu) là MD5 lúc Check. Khi nhận đủ file, server tính lại và **từ chối** nếu không khớp (file lỗi khi truyền hoặc bị đổi sau Check).
 - Báo cáo QC được lưu kèm file; người duyệt xem lại ở trang duyệt.
-- Chỉ đọc được MP4 thường (không hỗ trợ fragmented MP4).
+- File 4K: chỉ đọc được MP4 thường (không hỗ trợ fragmented MP4).
 
-Yêu cầu thông số HTV (tạm thời) nằm ở `QC_SPEC` trong `app/config.py`:
+Yêu cầu thông số **File 4K** (tạm thời) nằm ở `QC_SPEC` trong `app/config.py`:
 
 | Mục | Điều kiện đạt hiện tại |
 |---|---|
@@ -92,7 +93,20 @@ Yêu cầu thông số HTV (tạm thời) nằm ở `QC_SPEC` trong `app/config.
 | Start timecode | 00:00:00:00 |
 
 Các mục còn lại (tên file, dung lượng, bitrate, GOP, loudness, MD5...) chỉ hiển thị (INFO).
-Code: `app/static/js/qc-core.js`, `md5.js`, `qc-worker.js`. DB cũ tự được bổ sung cột QC khi khởi động lại app.
+Yêu cầu thông số **File HD** nằm ở `QC_SPEC_HD`:
+
+| Mục | Điều kiện đạt |
+|---|---|
+| Container / Video compression | MXF / MPEG-2 |
+| Resolution / Aspect / Frame rate | 1920 × 1080 / 16:9 / 25 fps |
+| Scan / Field order | Interlaced / Top (Upper) field first |
+| Color sampling | 4:2:2 hoặc 4:2:0 |
+| Video bitrate | 25–50 Mb/s (trung bình đo trên toàn file, dung sai 0,5%) |
+| Audio | PCM (không nén), stereo (tổng 2 kênh: 1 track stereo hoặc 2 track mono), 48 kHz, 16/24/32-bit |
+
+File MXF có 4 hay 8 track mono (kiểu XDCAM đủ kênh) sẽ báo FAIL mục "Audio format".
+
+Code: `app/static/js/qc-core.js` (MP4), `qc-mxf.js` (MXF), `md5.js`, `qc-worker.js`. DB cũ tự được bổ sung cột mới khi khởi động lại app (file đã upload trước đó được coi là 4K).
 
 ## Storage và player
 
@@ -101,13 +115,13 @@ Upload gửi nguyên file một lần (không chia chunk; mất kết nối thì
 
 Thumbnail và proxy cũng nằm **trên storage**, mỗi loại một folder riêng cạnh các folder đơn vị: `thumbs/<file_id>.jpg` và `proxy/<tên file>_proxy.mp4`. Khi nạp file vào phiếu, proxy được đổi tên thành `proxy/<AssetFormID>_<tên file>_proxy.mp4` (bỏ file ra khỏi phiếu hoặc sửa AssetForm ID thì tên đổi theo).
 
-Player duyệt **xem bản proxy** H.264 720p (HTTP Range, có -1/+1 frame, timecode, thanh kéo theo frame) để nhẹ băng thông; chỉ khi file không có proxy (tắt `CREATE_PROXY` hoặc file cũ) hoặc proxy lỗi mới xem file gốc.
+Player duyệt **xem bản proxy** H.264 720p (HTTP Range, có -1/+1 frame, timecode, thanh kéo theo frame) để nhẹ băng thông. File HD **luôn** được tạo proxy (trình duyệt không phát được MXF; proxy đã khử xen kẽ, ghép L/R thành stereo). File 4K: chỉ khi không có proxy (tắt `CREATE_PROXY` hoặc file cũ) hoặc proxy lỗi mới xem file gốc.
 
-## Tên đầy đủ của Thể loại
+## Thể loại và đơn vị
 
-Mục "Đơn vị" trên phiếu in lấy từ `THE_LOAI` trong `app/config.py` (mã thể loại → tên đơn vị sở hữu; `LIVE`, `PT` chưa gán đơn vị nên hiện mã).
+Danh sách mã và mô tả thể loại (hiện trong dropdown dạng `CT (Chương Trình)`) nằm ở `THE_LOAI`; mục "Đơn vị" trên phiếu in lấy từ `THE_LOAI_DON_VI` (mã chưa gán đơn vị thì in chính mã đó).
 
-Đơn vị (ban phụ trách duyệt) là trường **bắt buộc** khi Upload, chọn từ danh sách `UNITS` trong `app/config.py`. File được lưu trên storage trong folder theo tên đơn vị: `<ftp_base_dir>/<TenDonViKhongDau>/<tên file>` (tên folder bỏ dấu tiếng Việt, viết liền, bỏ dấu `-`, ví dụ `BanChuyendeKhoagiao`) (trùng tên trong cùng folder thì thêm hậu tố `_<file_id>`). File đã upload trước đây vẫn nằm ở `files/<file_id>/...`.
+Đơn vị (ban phụ trách duyệt) là trường **bắt buộc** khi Upload, chọn từ danh sách `UNITS` trong `app/config.py`. File được lưu trên storage trong folder theo tên đơn vị: `<ftp_base_dir>/<TenDonViKhongDau>/<HD|4K>/<tên file>` (tên folder bỏ dấu tiếng Việt, viết liền, bỏ dấu `-`, ví dụ `BanChuyendeKhoagiao/HD`; hai folder con `HD` và `4K` được tạo cùng lúc; trùng tên trong cùng folder thì thêm hậu tố `_<file_id>`). File đã upload trước đây vẫn nằm ở vị trí cũ.
 
 ## Test
 

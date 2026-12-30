@@ -21,8 +21,8 @@ ky_thuat = require_roles("ky_thuat")
 def files_page(request: Request, user: dict = Depends(ky_thuat),
                conn: sqlite3.Connection = Depends(get_db)):
     return render(request, "files.html", user, files=domain.list_files(conn),
-                  units=config.UNITS,
-                  qc_spec=config.QC_SPEC)
+                  units=config.UNITS, default_format=config.DEFAULT_VIDEO_FORMAT,
+                  qc_specs={name: v["spec"] for name, v in config.VIDEO_FORMATS.items()})
 
 
 @router.post("/api/upload/init")
@@ -34,8 +34,12 @@ async def upload_init(request: Request, user: dict = Depends(ky_thuat),
     unit = str(body.get("unit", "")).strip()
     md5 = str(body.get("md5", "")).strip()
     qc = body.get("qc") if isinstance(body.get("qc"), dict) else {}
-    if not name.lower().endswith(".mp4"):
-        raise HTTPException(400, "Chỉ nhận file .mp4 (HEVC hoặc H.264)")
+    video_format = str(body.get("video_format") or config.DEFAULT_VIDEO_FORMAT).strip().upper()
+    if video_format not in config.VIDEO_FORMATS:
+        raise HTTPException(400, "Loại file không hợp lệ (chỉ HD hoặc 4K)")
+    ext = config.VIDEO_FORMATS[video_format]["ext"]
+    if not name.lower().endswith(ext):
+        raise HTTPException(400, f"File {video_format} chỉ nhận đuôi {ext}")
     if size <= 0:
         raise HTTPException(400, "File rỗng")
     if not unit:
@@ -49,7 +53,7 @@ async def upload_init(request: Request, user: dict = Depends(ky_thuat),
     if len(qc_json) > 100_000:
         raise HTTPException(400, "Báo cáo QC quá lớn")
     upload_id = upload.init_upload(conn, user["username"], name, size, unit, md5,
-                                   qc_result, qc_json if qc_result else "")
+                                   qc_result, qc_json if qc_result else "", video_format)
     return {"upload_id": upload_id}
 
 

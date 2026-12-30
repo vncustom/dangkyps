@@ -43,6 +43,7 @@ def probe(path: Path) -> dict:
         fps = 25.0
     duration = float(video.get("duration") or info.get("format", {}).get("duration") or 0)
     return {
+        "container": info.get("format", {}).get("format_name", ""),
         "codec": video.get("codec_name", ""),
         "width": int(video.get("width", 0)),
         "height": int(video.get("height", 0)),
@@ -62,12 +63,34 @@ def make_thumbnail(src: Path, dest: Path, at_sec: float = 1.0) -> None:
     raise RuntimeError("Không tạo được thumbnail")
 
 
+def _audio_channels(src: Path) -> list[int]:
+    """So kenh cua tung luong audio trong file."""
+    proc = _run([config.FFPROBE_BIN, "-v", "error", "-select_streams", "a", "-show_entries", "stream=channels",
+                 "-print_format", "json", str(src)], timeout=120)
+    if proc.returncode != 0:
+        return []
+    return [int(s.get("channels", 0)) for s in json.loads(proc.stdout).get("streams", [])]
+
+
+def _stereo_args(channels: list[int]) -> list[str]:
+    """Chon am thanh stereo cho proxy. MXF thuong tach L/R thanh 2 track mono -> ghep lai;
+    nhieu hon 2 kenh trong mot track -> lay 2 kenh dau."""
+    if not channels:
+        return []
+    if len(channels) >= 2 and channels[0] == 1 and channels[1] == 1:
+        return ["-filter_complex", "[0:a:0][0:a:1]amerge=inputs=2[a]", "-map", "[a]", "-ac", "2"]
+    if channels[0] > 2:
+        return ["-map", "0:a:0", "-af", "pan=stereo|c0=c0|c1=c1"]
+    return ["-map", "0:a:0"]
+
+
 def make_proxy(src: Path, dest: Path) -> None:
-    """Proxy H.264 720p de duyet tren trinh duyet (file goc 4K/HEVC co the khong phat on)."""
+    """Proxy H.264 720p de duyet tren trinh duyet (MXF khong phat duoc; file goc 4K/HEVC co the khong phat on)."""
     dest.parent.mkdir(parents=True, exist_ok=True)
     proc = _run([
-        config.FFMPEG_BIN, "-y", "-i", str(src),
-        "-vf", "scale=-2:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
+        config.FFMPEG_BIN, "-y", "-i", str(src), "-map", "0:v:0", *_stereo_args(_audio_channels(src)),
+        # yadif chi khu xen ke cac khung duoc danh dau interlaced (file HD 1080i)
+        "-vf", "yadif=deint=interlaced,scale=-2:720", "-c:v", "libx264", "-preset", "veryfast", "-crf", "26",
         "-pix_fmt", "yuv420p", "-g", "25", "-c:a", "aac", "-b:a", "128k",
         "-movflags", "+faststart", str(dest),
     ])

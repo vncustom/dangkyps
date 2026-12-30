@@ -87,7 +87,10 @@ def current_user(request: Request, conn: sqlite3.Connection = Depends(get_db)) -
 
 
 def has_role(user: dict, *roles: str) -> bool:
-    return "admin" in user["roles"] or bool(user["roles"] & set(roles))
+    """admin: moi quyen. mod: moi quyen nghiep vu, tru cac trang chi danh cho admin (roles rong)."""
+    if "admin" in user["roles"] or (roles and "mod" in user["roles"]):
+        return True
+    return bool(user["roles"] & set(roles))
 
 
 def require_roles(*roles: str):

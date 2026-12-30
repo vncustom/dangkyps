@@ -48,6 +48,9 @@ tr:hover td { background: #333c78; }
 .badge.dat { background: var(--ok); color: #04210f; } .badge.khong_dat { background: var(--bad); color: #fff; }
 .badge.chua, .badge.processing { background: var(--warn); color: #3a2600; } .badge.ready { background: var(--ok); color: #04210f; }
 .badge.error { background: var(--bad); }
+.badge.format { background: #4b5598; color: #fff; }
+label.choice { display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 8px 14px; font-size: 14px; border: 1px solid var(--panel-border); border-radius: 4px; cursor: pointer; }
+label.choice:has(input:checked) { border-color: var(--accent); background: var(--input-bg); }
 .mono { font-family: Consolas, monospace; font-size: 13px; word-break: break-all; }
 .muted { color: var(--muted); font-size: 13px; }
 .alert { padding: 10px 14px; border-radius: 4px; margin-bottom: 14px; }

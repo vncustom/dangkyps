@@ -8,6 +8,7 @@ from pathlib import Path
 import pytest
 
 from app import config
+from tests.conftest import make_mxf
 
 ROOT = Path(__file__).resolve().parent.parent
 NODE = shutil.which("node")
@@ -117,3 +118,60 @@ def test_qc_js_video_codec_list(sample_videos, tmp_path):
     assert items["Video compression"]["status"] == "FAIL"
     _, items = qc(sample_videos["hevc"], tmp_path, video_codecs=["h264", "h265"])   # h265 = hevc
     assert items["Video compression"]["status"] == "PASS"
+
+
+# ---- File HD (.mxf) ---------------------------------------------------------
+
+def qc_hd(path, tmp_path):
+    spec = tmp_path / "spec_hd.json"
+    spec.write_text(json.dumps(config.QC_SPEC_HD), encoding="utf-8")
+    out = json.loads(run_node(ROOT / "tests" / "js" / "run_qc.js", path, spec))
+    assert out["md5"] == hashlib.md5(path.read_bytes()).hexdigest().upper()
+    return out["report"]["result"], {i["param"]: i for i in out["report"]["items"]}
+
+
+def failed(items):
+    return {name for name, i in items.items() if i["status"] == "FAIL"}
+
+
+@pytest.mark.parametrize("options", [
+    {},                                                                  # XDCAM HD422 50 Mb/s, 2 track mono 24-bit
+    {"bitrate": "35M", "pix_fmt": "yuv420p", "audio": ("pcm_s16le", "pcm_s16le")},
+    {"audio": ("pcm_s16le",), "stereo_track": True, "bitrate": "25M"},   # 1 track stereo
+])
+def test_qc_hd_accepts_valid_mxf(options, tmp_path):
+    result, items = qc_hd(make_mxf(tmp_path / "ok.mxf", **options), tmp_path)
+    assert result == "PASS", failed(items)
+    assert items["Field order"]["actual"] == "Top (Upper) field first"
+
+
+@pytest.mark.parametrize("options,expected", [
+    ({"field": "bff"}, {"Field order"}),
+    ({"field": "prog"}, {"Scan", "Field order"}),
+    ({"bitrate": "80M"}, {"Video bitrate"}),
+    ({"audio": ("pcm_s24le",)}, {"Audio format"}),                       # mono
+    ({"audio": ("pcm_s24le",) * 4}, {"Audio format"}),
+    ({"audio": ()}, {"Audio compression", "Audio format", "Audio sample rate", "Audio bit depth"}),
+])
+def test_qc_hd_reports_wrong_parameters(options, expected, tmp_path):
+    result, items = qc_hd(make_mxf(tmp_path / "bad.mxf", **options), tmp_path)
+    assert result == "FAIL" and failed(items) == expected
+
+
+def test_qc_hd_rejects_non_mxf(sample_videos, tmp_path):
+    spec = tmp_path / "spec_hd.json"
+    spec.write_text(json.dumps(config.QC_SPEC_HD), encoding="utf-8")
+    proc = subprocess.run([NODE, str(ROOT / "tests" / "js" / "run_qc.js"), str(sample_videos["h264"]), str(spec)],
+                          capture_output=True, text=True, encoding="utf-8")
+    assert proc.returncode != 0 and "MXF" in proc.stderr
+
+
+def test_qc_hd_scanner_is_independent_of_chunk_size(sample_mxf):
+    """Header KLV co the bi cat giua hai khoi doc (khoi 8 MB khi tinh MD5)."""
+    script = (
+        "const fs=require('fs');const M=require(process.argv[1]);const b=fs.readFileSync(process.argv[2]);"
+        "const run=(n)=>{const s=M.createScanner(0);for(let o=0;o<b.length;o+=n)s.feed(b.subarray(o,o+n),o);return JSON.stringify(s.stats)};"
+        "console.log(JSON.stringify([run(b.length),run(1),run(7),run(4096)]))")
+    whole, *others = json.loads(run_node("-e", script, ROOT / "app" / "static" / "js" / "qc-mxf.js", sample_mxf))
+    assert all(o == whole for o in others)
+    assert json.loads(whole)["videoElements"] == 50 and not json.loads(whole)["broken"]

@@ -19,7 +19,8 @@ def _file_row(conn: sqlite3.Connection, file_id: int) -> sqlite3.Row:
     return row
 
 
-def _stream(request: Request, storage: StorageBackend, remote: str, total: int) -> StreamingResponse:
+def _stream(request: Request, storage: StorageBackend, remote: str, total: int,
+            media_type: str = "video/mp4") -> StreamingResponse:
     start, end, status = 0, total - 1, 200
     m = re.match(r"bytes=(\d*)-(\d*)$", request.headers.get("range", "").strip())
     if m and (m.group(1) or m.group(2)):
@@ -36,7 +37,7 @@ def _stream(request: Request, storage: StorageBackend, remote: str, total: int) 
     if status == 206:
         headers["Content-Range"] = f"bytes {start}-{end}/{total}"
     return StreamingResponse(storage.open_range(remote, start, end),
-                             status_code=status, media_type="video/mp4", headers=headers)
+                             status_code=status, media_type=media_type, headers=headers)
 
 
 @router.get("/{file_id}/thumb")
@@ -71,4 +72,5 @@ def original(file_id: int, request: Request, user: dict = Depends(current_user),
     row = _file_row(conn, file_id)
     if not row["storage_path"]:
         raise HTTPException(404, "File chưa lên storage")
-    return _stream(request, get_storage(get_settings(conn)), row["storage_path"], row["size_bytes"])
+    media_type = "application/mxf" if row["storage_path"].lower().endswith(".mxf") else "video/mp4"
+    return _stream(request, get_storage(get_settings(conn)), row["storage_path"], row["size_bytes"], media_type)

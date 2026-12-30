@@ -33,9 +33,9 @@ def folder_name(unit: str) -> str:
     return re.sub(r"[^A-Za-z0-9]", "", s) or "Khac"
 
 
-def storage_path(unit: str, file_name: str, file_id: int, storage) -> str:
-    """Duong dan tren storage: <TenDonViLienKhongDau>/<ten file>. Neu trung ten trong folder thi them _<file_id>."""
-    folder = folder_name(unit)
+def storage_path(unit: str, video_format: str, file_name: str, file_id: int, storage) -> str:
+    """Duong dan tren storage: <TenDonViLienKhongDau>/<HD|4K>/<ten file>. Trung ten trong folder thi them _<file_id>."""
+    folder = f"{folder_name(unit)}/{video_format}"
     name = safe_name(file_name)
     remote = f"{folder}/{name}"
     if storage.exists(remote):
@@ -53,14 +53,15 @@ class Md5Mismatch(Exception):
 
 
 def init_upload(conn: sqlite3.Connection, username: str, file_name: str, size: int, unit: str,
-                md5: str, qc_result: str = "", qc_json: str = "") -> str:
+                md5: str, qc_result: str = "", qc_json: str = "",
+                video_format: str = config.DEFAULT_VIDEO_FORMAT) -> str:
     """md5 la MD5 tinh tu file goc luc Check file (iCheck) tren may ky thuat."""
     upload_id = uuid.uuid4().hex
     conn.execute(
         "INSERT INTO uploads(upload_id, file_name, size_bytes, unit, received, username, created_at,"
-        " md5, qc_result, qc_json) VALUES (?,?,?,?,0,?,?,?,?,?)",
+        " md5, qc_result, qc_json, video_format) VALUES (?,?,?,?,0,?,?,?,?,?,?)",
         (upload_id, safe_name(file_name), size, unit, username, now_str(),
-         md5.upper(), qc_result, qc_json))
+         md5.upper(), qc_result, qc_json, video_format))
     tmp_path(upload_id).write_bytes(b"")
     with _lock:
         _md5_states[upload_id] = (hashlib.md5(), 0)
@@ -158,6 +159,8 @@ def finish_upload(conn: sqlite3.Connection, upload_id: str, username: str) -> di
     md5 = row["md5"]
     try:
         info = media.probe(path)
+        if row["video_format"] == "HD" and "mxf" not in info["container"]:
+            raise RuntimeError("File HD phải là file MXF thật (đuôi .mxf nhưng nội dung không phải MXF)")
     except Exception:
         path.unlink(missing_ok=True)
         conn.execute("DELETE FROM uploads WHERE upload_id = ?", (upload_id,))
@@ -168,11 +171,11 @@ def finish_upload(conn: sqlite3.Connection, upload_id: str, username: str) -> di
     cur = conn.execute(
         "INSERT INTO files(file_name, md5, size_bytes, duration_sec, duration_tc, fps, width, height,"
         " codec, unit, uploaded_by, uploaded_at, tech_checked_by, tech_checked_at, status,"
-        " qc_result, qc_json)"
-        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'processing', ?, ?)",
+        " qc_result, qc_json, video_format)"
+        " VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?, 'processing', ?, ?, ?)",
         (row["file_name"], md5, row["size_bytes"], info["duration_sec"], info["duration_tc"],
          info["fps"], info["width"], info["height"], info["codec"], row["unit"],
-         username, now, username, now, row["qc_result"], row["qc_json"]))
+         username, now, username, now, row["qc_result"], row["qc_json"], row["video_format"]))
     file_id = cur.lastrowid
     conn.execute("DELETE FROM uploads WHERE upload_id = ?", (upload_id,))
     conn.execute("INSERT INTO reviews(file_id, reviewer_kind) VALUES (?, 'ban_phu_trach')", (file_id,))
@@ -199,7 +202,8 @@ def process_file(file_id: int, tmp_file: Path, file_name: str) -> None:
     try:
         with db_session() as conn:
             settings = get_settings(conn)
-            unit = conn.execute("SELECT unit FROM files WHERE file_id = ?", (file_id,)).fetchone()["unit"]
+            row = conn.execute("SELECT unit, video_format FROM files WHERE file_id = ?", (file_id,)).fetchone()
+        unit, video_format = row["unit"], row["video_format"]
         storage = get_storage(settings)
         cols = {}
         try:
@@ -209,11 +213,14 @@ def process_file(file_id: int, tmp_file: Path, file_name: str) -> None:
             cols["thumb_path"] = thumb_remote
         except Exception:
             traceback.print_exc()   # thieu thumbnail khong chan viec xu ly file
-        if settings.get("create_proxy") == "1":
+        # trinh duyet khong phat duoc MXF nen file HD luon phai co proxy de kiem duyet
+        if settings.get("create_proxy") == "1" or video_format == "HD":
             media.make_proxy(tmp_file, tmp_proxy)
             stored = proxy_svc.store_new(storage, tmp_proxy, file_name, file_id)
             cols.update(proxy_path=stored["path"], proxy_base=stored["base"], proxy_size=stored["size"])
-        remote = storage_path(unit, file_name, file_id, storage)
+        for name in config.VIDEO_FORMATS:   # moi don vi luon co du hai folder con HD va 4K
+            storage.makedirs(f"{folder_name(unit)}/{name}")
+        remote = storage_path(unit, video_format, file_name, file_id, storage)
         storage.put(tmp_file, remote)
         _set_status(file_id, "ready", "", storage_path=remote, **cols)
         tmp_file.unlink(missing_ok=True)

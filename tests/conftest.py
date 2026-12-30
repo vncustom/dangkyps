@@ -63,6 +63,31 @@ def sample_videos():
     return out
 
 
+def make_mxf(path, field="tff", audio=("pcm_s24le", "pcm_s24le"), bitrate="50M", vcodec="mpeg2video",
+             pix_fmt="yuv422p", stereo_track=False, seconds=2):
+    """File HD kieu XDCAM HD422: 1920x1080i25, audio PCM (mac dinh 2 track mono L/R)."""
+    cmd = [config.FFMPEG_BIN, "-y", "-f", "lavfi", "-i", f"testsrc2=duration={seconds}:size=1920x1080:rate=25"]
+    for i in range(len(audio)):
+        cmd += ["-f", "lavfi", "-i", f"sine=frequency={500 + 400 * i}:duration={seconds}:sample_rate=48000"]
+    cmd += ["-map", "0:v"] + [x for i in range(len(audio)) for x in ("-map", f"{i + 1}:a")]
+    cmd += ["-vf", f"setfield=mode={field}", "-c:v", vcodec, "-pix_fmt", pix_fmt]
+    if vcodec == "mpeg2video":
+        cmd += ["-b:v", bitrate, "-minrate", bitrate, "-maxrate", bitrate, "-bufsize", "17825792"]
+        if field != "prog":
+            cmd += ["-flags", "+ildct+ilme"]
+    for i, codec in enumerate(audio):
+        cmd += [f"-c:a:{i}", codec]
+    if stereo_track:
+        cmd += ["-ac", "2"]
+    subprocess.run(cmd + ["-f", "mxf", str(path)], check=True, capture_output=True)
+    return path
+
+
+@pytest.fixture(scope="session")
+def sample_mxf():
+    return make_mxf(_TMP / "sample_hd.mxf")
+
+
 def make_client(username: str | None = None, password: str = PASSWORD) -> TestClient:
     c = TestClient(app, follow_redirects=False)
     if username:

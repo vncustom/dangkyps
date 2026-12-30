@@ -36,6 +36,10 @@ class StorageBackend(ABC):
     @abstractmethod
     def exists(self, remote_path: str) -> bool: ...
 
+    @abstractmethod
+    def makedirs(self, remote_dir: str) -> None:
+        """Tao folder (ca cac folder cha) neu chua co."""
+
 
 class LocalStorage(StorageBackend):
     def __init__(self, base_dir: Path):
@@ -77,6 +81,9 @@ class LocalStorage(StorageBackend):
     def exists(self, remote_path):
         return self._p(remote_path).exists()
 
+    def makedirs(self, remote_dir):
+        self._p(remote_dir).mkdir(parents=True, exist_ok=True)
+
 
 class FtpStorage(StorageBackend):
     def __init__(self, host: str, port: int, user: str, password: str, base_dir: str = "/"):
@@ -111,6 +118,16 @@ class FtpStorage(StorageBackend):
             self._ensure_dir(ftp, posixpath.dirname(full))
             with open(local_path, "rb") as f:
                 ftp.storbinary(f"STOR {full}", f, blocksize=CHUNK)
+        finally:
+            try:
+                ftp.quit()
+            except Exception:
+                ftp.close()
+
+    def makedirs(self, remote_dir):
+        ftp = self._connect()
+        try:
+            self._ensure_dir(ftp, self._full(remote_dir))
         finally:
             try:
                 ftp.quit()

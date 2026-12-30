@@ -63,7 +63,7 @@ ALLOW_PASSWORD_CHANGE = os.environ.get("ALLOW_PASSWORD_CHANGE", "0") == "1"
 TICKET_START = int(os.environ.get("TICKET_START", "1"))
 FILE_ID_START = int(os.environ.get("FILE_ID_START", "1"))
 
-# Yeu cau thong so file (tam thoi) cho nut "Check file" (iCheck) o buoc Ky thuat.
+# Yeu cau thong so file 4K (tam thoi) cho nut "Check file" (iCheck) o buoc Ky thuat.
 # Chi mang tinh tham khao: ky thuat xem ket qua roi tu quyet dinh co Upload hay khong.
 QC_SPEC = {
     "container": "MP4 (Base Media)",
@@ -86,8 +86,34 @@ QC_SPEC = {
     "start_tc": "00:00:00:00",
 }
 
+# Yeu cau thong so file HD (.mxf)
+QC_SPEC_HD = {
+    "container": "MXF",
+    "video_codecs": ["mpeg2video"],
+    "width": 1920,
+    "height": 1080,
+    "aspect": "16:9",
+    "fps": 25.0,
+    "scan": "interlaced",
+    "field_order": "tff",           # upper / top field first
+    "chroma": ["4:2:2", "4:2:0"],
+    "video_bitrate_min": 25_000_000,
+    "video_bitrate_max": 50_000_000,
+    "audio_rate": 48000,
+    "audio_channels": 2,            # tong so kenh (1 track stereo hoac 2 track mono); audio phai la PCM
+    "audio_bits": [16, 24, 32],
+}
+
+# Loai file upload (chon o buoc 1, mac dinh HD): duoi file duoc nhan va yeu cau thong so.
+# Ten loai cung la ten folder con tren storage trong folder cua don vi.
+VIDEO_FORMATS = {
+    "HD": {"ext": ".mxf", "spec": QC_SPEC_HD},
+    "4K": {"ext": ".mp4", "spec": QC_SPEC},
+}
+DEFAULT_VIDEO_FORMAT = "HD"
+
 # Danh muc
-KENH_SONG = ["HTV7", "HTV9", "HTV1", "HTV2", "HTV3", "HTV4", "HTV Thể Thao"]
+KENH_SONG = ["HTV7", "HTV8", "HTV9", "HTV1", "HTV2", "HTV3", "HTV4", "HTV Thể Thao"]
 NGUON_CUNG_CAP = ["HTV", "Sản xuất ngoài"]
 # Don vi (ban phu trach duyet) chon khi upload file; cung la ten folder tren storage.
 UNITS = [
@@ -134,21 +160,46 @@ DS_BAN_TO_UNIT = {
     "TT TDPS": "Trung tâm Truyền dẫn Phát sóng",
     "TMS": "Công ty TMS",
 }
-# Ma the loai -> don vi so huu (hien thi o muc "Don vi" tren phieu in). LIVE, PT chua gan don vi nen hien ma.
+# Ma the loai -> mo ta (hien ke ben ma trong dropdown o phieu), theo dung thu tu nay
 THE_LOAI = {
-    "PH": "Trung tâm Phát hình - Tư liệu",
-    "CTKL": "Ban Chương trình",
-    "TT": "Ban Thể dục Thể thao",
+    "CT": "Chương Trình",
+    "CTKL": "Chương trình không lưu",
+    "CD": "Chuyên Đề",
+    "TS": "Trung tâm tin tức",
+    "PH": "Chuyển Mục",
+    "TFS": "Hãng Phim",
+    "KG": "Khoa Giáo",
+    "TT": "Thể Thao",
+    "TTDV": "Trung tâm dịch vụ",
+    "QC": "Quảng Cáo",
+    "CMUC": "Chuyen muc chung",
+    "H1KL": "H1 Chuong trinh khong luu",
+    "H1": "H1 Chuong trinh lưu",
     "LIVE": "LIVE",
-    "CD": "Ban Chuyên đề - Khoa giáo",
+    "CN": "Ca Nhạc",
+    "QCPH": "Phat hinh test co Quang Cao",
+    "AUD": "Phatthanh",
+    "PT": "Phim Truyện",
+    "VN": "Sân Khấu",
+    "TC": "Tap chi HTV",
+    "TN": "Thiếu Nhi",
+    "TEST": "test",
+    "SC": "Các kênh Truyền hình",
+}
+# Ma the loai -> don vi so huu (hien thi o muc "Don vi" tren phieu in). Ma khong co o day thi in chinh ma do.
+THE_LOAI_DON_VI = {
     "CT": "Ban Chương trình",
+    "CTKL": "Ban Chương trình",
+    "CD": "Ban Chuyên đề - Khoa giáo",
+    "TS": "Trung tâm Tin tức",
+    "PH": "Trung tâm Phát hình - Tư liệu",
     "TFS": "Hãng phim Truyền hình TFS",
-    "VN": "Ban Văn nghệ",
+    "KG": "Ban Chuyên đề - Khoa giáo",
+    "TT": "Ban Thể dục Thể thao",
+    "TTDV": "Trung tâm Dịch vụ truyền thông",
     "QC": "Trung tâm Dịch vụ truyền thông",
-    "TS": "Trung tâm Dịch vụ truyền thông",
-    "KG": "Trung tâm Tin tức",
     "CN": "Ban Văn nghệ",
-    "PT": "PT",
+    "VN": "Ban Văn nghệ",
 }
 
 
@@ -161,9 +212,12 @@ ADMIN_USERS = [u.strip() for u in os.environ.get("ADMIN_USERS", "admin,adminxe")
 # Vai tro trong CSV (ds_vai_tro) duoc xem la "Ban phu trach"
 BAN_PHU_TRACH_ROLES = {"truong_ban", "pho_ban", "truong_phong", "pho_phong"}
 # Vai tro chuc nang gan trong app
-APP_ROLES = ["admin", "ky_thuat", "bien_tap_vien", "thu_ky"]
+# "mod" ho tro admin: co moi quyen nghiep vu (ky_thuat, ban phu trach moi don vi, bien_tap_vien, thu_ky)
+# nhung khong vao duoc trang Nguoi dung va Storage
+APP_ROLES = ["admin", "mod", "ky_thuat", "bien_tap_vien", "thu_ky"]
 ROLE_LABELS = {
     "admin": "Quản trị",
+    "mod": "MOD",
     "ky_thuat": "Kỹ thuật",
     "bien_tap_vien": "Biên tập viên",
     "thu_ky": "Thư ký",

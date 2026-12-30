@@ -2,7 +2,7 @@
 {% from "_player.html" import render_player %}
 {% block title %}Duyệt file {{ f.file_id }}{% endblock %}
 {% block content %}
-<div class="row"><a class="btn secondary" href="/review">← Danh sách</a><h1 style="margin:0">Kiểm duyệt nội dung · File {{ f.file_id }}</h1></div>
+<div class="row"><a class="btn secondary" href="/review">← Danh sách</a><h1 style="margin:0">Kiểm duyệt nội dung · File {{ f.file_id }}</h1><span class="badge format">{{ f.video_format }}</span></div>
 <div class="review-cols" style="margin-top:14px">
   <div>{{ render_player(f) }}</div>
   <div>

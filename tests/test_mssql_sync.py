@@ -160,3 +160,17 @@ def test_app_keeps_running_when_server_unreachable(env, monkeypatch):
         assert sync_mod.status()["pending"] == 1
     finally:
         sync_mod.stop()
+
+
+def test_pull_fills_video_format_of_old_rows(env):
+    """Dong files co tu truoc tren SQL Server chua co video_format (NULL) -> nap ve la 4K."""
+    add_user(env, "u1")
+    add_file(env)
+    sync_mod.sync(pull=True)
+    conn = sqlite3.connect(env.remote_path)
+    conn.execute("UPDATE files SET video_format = NULL")
+    conn.commit()
+    conn.close()
+    env.machine("may2")
+    sync_mod.sync(pull=True)
+    assert env.run("SELECT video_format FROM files") == [("4K",)]

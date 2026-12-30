@@ -1,4 +1,4 @@
-# Hướng dẫn vận hành – Đăng ký phát sóng file 4K
+# Hướng dẫn vận hành – Đăng ký Phát sóng TTPHTL
 
 Tài liệu cho người triển khai và vận hành trên **server chính thức** (Windows). Mô tả chức năng xem `README.md`.
 
@@ -36,7 +36,7 @@ Mục lục
 | `app\`, `scripts\`, `docs\`, `requirements.txt`, `run.bat`, `htv_sso_fastapi.py`, `README.md` | `.venv\` (tạo lại trên server), `__pycache__\`, `.pytest_cache\` |
 | `ffmpeg\` (cả thư mục, vì không nằm trong git) | `data\` của máy dev (chứa dữ liệu test, xem mục 4) |
 | `tailieu chuan bi lam app\Danh sách_user.csv` (không nằm trong git) | `.env` của máy dev (tạo `.env` mới cho server, mục 3) |
-| `tests\` (tùy chọn) | file `.mp4` test |
+| `tests\` (tùy chọn) | file `.mp4` / `.mxf` test |
 
 ### 2.2 Cách A – clone từ GitHub (khuyên dùng, dễ cập nhật sau này)
 
@@ -147,7 +147,7 @@ Remove-Item data\dkps.db, data\dkps.db-wal, data\dkps.db-shm -ErrorAction Silent
 Remove-Item data\tmp\* -Recurse -ErrorAction SilentlyContinue
 ```
 
-Khi khởi động lại, app tạo DB mới và nạp lại user từ CSV với mật khẩu mặc định. **Phải gán lại vai trò** (`ky_thuat`, `bien_tap_vien`, `thu_ky`) ở trang Người dùng và nhập lại cấu hình Storage.
+Khi khởi động lại, app tạo DB mới và nạp lại user từ CSV với mật khẩu mặc định. **Phải gán lại vai trò** (`mod`, `ky_thuat`, `bien_tap_vien`, `thu_ky`) ở trang Người dùng và nhập lại cấu hình Storage.
 
 ### Xóa video test trên FTP storage (cả hai cách)
 
@@ -170,7 +170,7 @@ Checklist lần đầu (đăng nhập bằng tài khoản admin):
 
 - [ ] Mật khẩu: người dùng không tự đổi được (`ALLOW_PASSWORD_CHANGE=0`). Nếu muốn các tài khoản admin có mật khẩu riêng thì đặt `DEFAULT_PASSWORD` khác mặc định **trước khi nạp user lần đầu**, hoặc tạm bật `ALLOW_PASSWORD_CHANGE=1` để admin tự đổi rồi tắt lại.
 - [ ] Trang **Storage** → nhập thông tin FTP thật → **Kiểm tra kết nối** → **Lưu**.
-- [ ] Trang **Người dùng** → gán vai trò chức năng: `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in). Có thể lọc theo Ban / vai trò.
+- [ ] Trang **Người dùng** → gán vai trò chức năng: `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in), `mod` (MOD: cả các quyền trên và Ban phụ trách, không vào trang Người dùng / Storage). Có thể lọc theo Ban / vai trò.
 - [ ] Kiểm tra **Ban phụ trách** thấy đúng file của đơn vị mình (quy đổi `ds_ban` → đơn vị ở `DS_BAN_TO_UNIT` trong `app\config.py`; user thuộc `Ban TGĐ`, `Phat_Thanh`, `Test` chưa có đơn vị tương ứng nên không duyệt được file của đơn vị nào).
 - [ ] Chạy thử trọn quy trình bằng 1 file nhỏ: Check → Upload → duyệt (Ban phụ trách + Biên tập viên) → tạo phiếu → in. Sau đó dọn dữ liệu thử (mục 4).
 
@@ -201,7 +201,7 @@ Quy tắc quan trọng:
 
 ### 7.1 Quy trình sử dụng (nhắc người dùng)
 
-1. **Kỹ thuật**: chọn file `.mp4` → chọn **Đơn vị (ban phụ trách duyệt)** (bắt buộc) → **Check file** → xem kết quả → **Upload**. File upload xong nằm ở `<FTP_BASE_DIR>\<TenDonViKhongDau>\<tên file>`, ví dụ `BanChuyendeKhoagiao\abc.mp4`.
+1. **Kỹ thuật**: chọn loại **File HD** (mặc định, `.mxf`) hoặc **File 4K** (`.mp4`) → chọn file → chọn **Đơn vị (ban phụ trách duyệt)** (bắt buộc) → **Check file** → xem kết quả → **Upload**. File upload xong nằm ở `<FTP_BASE_DIR>\<TenDonViKhongDau>\<HD|4K>\<tên file>`, ví dụ `BanChuyendeKhoagiao\HD\abc.mxf`.
 2. **Ban phụ trách + Biên tập viên**: vào trang duyệt, xem file, chọn Đạt / Không đạt (Không đạt bắt buộc nhận xét).
 3. **Thư ký**: tạo phiếu, chọn file đã được **cả hai** đánh giá Đạt, in phiếu.
 
@@ -242,9 +242,9 @@ Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); 
 |---|---|
 | Danh sách Đơn vị (dropdown upload, tên folder trên FTP) | `UNITS` |
 | Quy đổi `ds_ban` trong CSV → Đơn vị chính thức (quyền duyệt) | `DS_BAN_TO_UNIT` |
-| Danh sách Thể loại và đơn vị hiển thị trên phiếu in | `THE_LOAI` |
+| Danh sách Thể loại (mã + mô tả) / đơn vị hiển thị trên phiếu in | `THE_LOAI` / `THE_LOAI_DON_VI` |
 | Kênh phát sóng, nguồn cung cấp | `KENH_SONG`, `NGUON_CUNG_CAP` |
-| Yêu cầu thông số file (codec, độ phân giải, fps, audio…) | `QC_SPEC` |
+| Yêu cầu thông số file (codec, độ phân giải, fps, audio…) | `QC_SPEC_HD` (HD), `QC_SPEC` (4K) |
 
 Đổi **tên** đơn vị trong `UNITS` sẽ làm folder mới trên FTP khác folder cũ và các file đã upload (lưu tên đơn vị cũ) không khớp quyền duyệt theo tên mới – hạn chế đổi tên; thêm đơn vị mới thì không ảnh hưởng gì.
 

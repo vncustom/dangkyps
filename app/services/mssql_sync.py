@@ -37,7 +37,7 @@ TABLES = {
     "files": (("file_id",), {
         "file_id": _INT,
         **_cols("file_name md5 duration_tc codec unit storage_path proxy_path proxy_base thumb_path"
-                " uploaded_by uploaded_at tech_checked_by tech_checked_at status status_msg qc_result qc_json",
+                " uploaded_by uploaded_at tech_checked_by tech_checked_at status status_msg qc_result qc_json video_format",
                 _TEXT),
         **_cols("size_bytes proxy_size", _BIG),
         **_cols("duration_sec fps", _REAL),
@@ -52,6 +52,8 @@ TABLES = {
     "settings": (("key",), {"key": _KEY.format(100), "value": _TEXT}),
 }
 _SEQUENCES = ("files", "tickets")   # bo dem AUTOINCREMENT can giu khi chuyen may
+# Cot them sau: dong cu tren SQL Server con NULL, khi nap ve thay bang gia tri nay (SQLite khai bao NOT NULL)
+_PULL_DEFAULTS = {("files", "video_format"): "'4K'"}
 
 _lock = threading.Lock()
 _stop = threading.Event()
@@ -171,6 +173,12 @@ def _column_list(table: str) -> str:
     return ", ".join(f"[{c}]" for c in TABLES[table][1])
 
 
+def _select_list(table: str) -> str:
+    """Nhu _column_list nhung dung khi doc tu SQL Server: NULL o cot them sau -> gia tri mac dinh."""
+    return ", ".join(f"COALESCE([{c}], {_PULL_DEFAULTS[table, c]})" if (table, c) in _PULL_DEFAULTS else f"[{c}]"
+                     for c in TABLES[table][1])
+
+
 def _insert_sql(table: str) -> str:
     marks = ", ".join("?" * len(TABLES[table][1]))
     return f"INSERT INTO [{table}] ({_column_list(table)}) VALUES ({marks})"
@@ -214,7 +222,7 @@ def _pull(local: sqlite3.Connection, remote, dataset_id: str, discard_pending: b
     cur = remote.cursor()
     data = {}
     for table in TABLES:
-        cur.execute(f"SELECT {_column_list(table)} FROM [{table}]")
+        cur.execute(f"SELECT {_select_list(table)} FROM [{table}]")
         data[table] = [tuple(r) for r in cur.fetchall()]
     sequences = {t: int(_meta_get(remote, f"seq_{t}") or 0) for t in _SEQUENCES}
 

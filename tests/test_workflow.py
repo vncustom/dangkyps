@@ -3,6 +3,7 @@ import hashlib
 import json
 import os
 import sqlite3
+import subprocess
 import time
 
 from app import config
@@ -21,10 +22,11 @@ QC_ITEMS = [{"n": 1, "param": "File name", "expected": "Display only", "actual":
 
 
 def upload(client, path, unit="Ban Chương trình"):
+    video_format = "HD" if path.suffix.lower() == ".mxf" else "4K"
     data = path.read_bytes()
     md5 = hashlib.md5(data).hexdigest().upper()  # nhu buoc Check file tinh tren file goc
     r = client.post("/api/upload/init", json={
-        "file_name": path.name, "size": len(data), "unit": unit, "md5": md5,
+        "file_name": path.name, "size": len(data), "unit": unit, "md5": md5, "video_format": video_format,
         "qc": {"result": "PASS", "items": QC_ITEMS}})
     assert r.status_code == 200, r.text
     uid = r.json()["upload_id"]
@@ -106,7 +108,7 @@ def test_role_enforcement(login):
     tech, sec, nobody = login("tech1"), login("sec1"), login("nobody")
     assert tech.get("/tickets").status_code == 403
     assert sec.get("/files").status_code == 403
-    assert sec.post("/api/upload/init", json={"file_name": "a.mp4", "size": 1, "unit": "Ban Chương trình"}).status_code == 403
+    assert sec.post("/api/upload/init", json={"file_name": "a.mp4", "video_format": "4K", "size": 1, "unit": "Ban Chương trình"}).status_code == 403
     assert nobody.get("/review").status_code == 403
     assert login("btv1").get("/admin/users").status_code == 403
     assert login("admin").get("/admin/users").status_code == 200
@@ -131,17 +133,17 @@ def test_upload_md5_matches_and_rejects_non_mp4(login, sample_videos):
     assert f["proxy_path"] == f"proxy/{path.stem}_proxy.mp4" and f["proxy_base"] == f"{path.stem}_proxy.mp4"
     assert (config.LOCAL_STORAGE_DIR / f["proxy_path"]).stat().st_size == f["proxy_size"] > 0
     assert not list(config.TMP_DIR.glob(f"{res['file_id']}_*"))   # file tam thumb/proxy da don
-    r = tech.post("/api/upload/init", json={"file_name": "x.mxf", "size": 10, "unit": "Ban Chương trình", "md5": "0" * 32})
+    r = tech.post("/api/upload/init", json={"file_name": "x.mxf", "video_format": "4K", "size": 10, "unit": "Ban Chương trình", "md5": "0" * 32})
     assert r.status_code == 400
     # gui thieu / thua byte so voi dung luong khai bao bi tu choi, file tam va dong upload bi xoa
     for body in (b"x" * 50, b"x" * 150):
-        uid = tech.post("/api/upload/init", json={"file_name": "a.mp4", "size": 100, "unit": "Ban Chương trình",
+        uid = tech.post("/api/upload/init", json={"file_name": "a.mp4", "video_format": "4K", "size": 100, "unit": "Ban Chương trình",
                                                   "md5": "0" * 32}).json()["upload_id"]
         assert tech.put(f"/api/upload/{uid}", content=body).status_code == 400
         assert not (config.TMP_DIR / f"{uid}.part").exists()
         assert tech.put(f"/api/upload/{uid}", content=b"x" * 100).status_code == 404
     # moi upload chi nhan file mot lan
-    uid = tech.post("/api/upload/init", json={"file_name": "a.mp4", "size": 100, "unit": "Ban Chương trình",
+    uid = tech.post("/api/upload/init", json={"file_name": "a.mp4", "video_format": "4K", "size": 100, "unit": "Ban Chương trình",
                                               "md5": "0" * 32}).json()["upload_id"]
     assert tech.put(f"/api/upload/{uid}", content=b"x" * 100).status_code == 200
     assert tech.put(f"/api/upload/{uid}", content=b"x" * 100).status_code == 400
@@ -149,7 +151,7 @@ def test_upload_md5_matches_and_rejects_non_mp4(login, sample_videos):
 
 def test_upload_unit_required_and_must_be_in_list(login):
     tech = login("tech1")
-    base = {"file_name": "a.mp4", "size": 10, "md5": "0" * 32}
+    base = {"file_name": "a.mp4", "video_format": "4K", "size": 10, "md5": "0" * 32}
     assert tech.post("/api/upload/init", json=base).status_code == 400                       # chua chon
     assert tech.post("/api/upload/init", json={**base, "unit": "Ban Linh Tinh"}).status_code == 400
     assert tech.post("/api/upload/init", json={**base, "unit": config.UNITS[0]}).status_code == 200
@@ -163,7 +165,7 @@ def test_storage_folder_is_unit_name(login, sample_videos):
     with db_session() as conn:
         p1, p2 = [conn.execute("SELECT storage_path FROM files WHERE file_id = ?", (r["file_id"],)).fetchone()[0]
                   for r in (r1, r2)]
-    name, folder = sample_videos["h264"].name, "BanChuyendeKhoagiao"          # bo dau, viet lien, bo "-"
+    name, folder = sample_videos["h264"].name, "BanChuyendeKhoagiao/4K"          # bo dau, viet lien, bo "-"
     assert p1 == f"{folder}/{name}" and p2 != p1 and p2.startswith(f"{folder}/")   # trung ten -> them _file_id
     assert (config.LOCAL_STORAGE_DIR / folder / name).exists()
     assert (config.LOCAL_STORAGE_DIR / p2).stat().st_size == sample_videos["h264"].stat().st_size
@@ -175,7 +177,7 @@ def test_large_body_streamed_in_one_request(login, tmp_path):
     tech = login("tech1")
     data = os.urandom(up.RECV_BUFFER * 2 + 12345)
     md5 = hashlib.md5(data).hexdigest().upper()
-    uid = tech.post("/api/upload/init", json={"file_name": "big.mp4", "size": len(data), "unit": config.UNITS[0],
+    uid = tech.post("/api/upload/init", json={"file_name": "big.mp4", "video_format": "4K", "size": len(data), "unit": config.UNITS[0],
                                               "md5": md5}).json()["upload_id"]
     assert tech.put(f"/api/upload/{uid}", content=data).status_code == 200
     assert (config.TMP_DIR / f"{uid}.part").read_bytes() == data
@@ -185,7 +187,7 @@ def test_large_body_streamed_in_one_request(login, tmp_path):
 def test_cleanup_incomplete_uploads_on_startup(login):
     from app.services import upload as up
     tech = login("tech1")
-    uid = tech.post("/api/upload/init", json={"file_name": "a.mp4", "size": 10, "unit": config.UNITS[0],
+    uid = tech.post("/api/upload/init", json={"file_name": "a.mp4", "video_format": "4K", "size": 10, "unit": config.UNITS[0],
                                               "md5": "0" * 32}).json()["upload_id"]
     assert (config.TMP_DIR / f"{uid}.part").exists()
     assert up.cleanup_incomplete() >= 1
@@ -204,7 +206,7 @@ def test_folder_name_ascii_no_separators():
 
 def test_upload_requires_md5_from_check(login, sample_videos):
     tech = login("tech1")
-    base = {"file_name": "a.mp4", "size": 10, "unit": "Ban Chương trình"}
+    base = {"file_name": "a.mp4", "video_format": "4K", "size": 10, "unit": "Ban Chương trình"}
     assert tech.post("/api/upload/init", json=base).status_code == 400            # thieu md5
     assert tech.post("/api/upload/init", json={**base, "md5": "xyz"}).status_code == 400  # md5 sai dinh dang
 
@@ -217,7 +219,7 @@ def test_md5_stored_is_the_one_from_check_and_mismatch_rejected(login, sample_vi
     with db_session() as conn:
         before = conn.execute("SELECT COUNT(*) FROM files").fetchone()[0]
     wrong = "A" * 32
-    uid = tech.post("/api/upload/init", json={"file_name": path.name, "size": len(data), "unit": "Ban Chương trình",
+    uid = tech.post("/api/upload/init", json={"file_name": path.name, "video_format": "4K", "size": len(data), "unit": "Ban Chương trình",
                                               "md5": wrong}).json()["upload_id"]
     assert tech.put(f"/api/upload/{uid}", content=data).status_code == 200
     r = tech.post(f"/api/upload/{uid}/finish")
@@ -228,7 +230,7 @@ def test_md5_stored_is_the_one_from_check_and_mismatch_rejected(login, sample_vi
     assert not (config.TMP_DIR / f"{uid}.part").exists()
     # 2) MD5 dung -> luu dung gia tri tu Check (chu hoa) + ket qua QC
     lower = hashlib.md5(data).hexdigest()  # Check gui chu thuong van duoc chap nhan
-    uid = tech.post("/api/upload/init", json={"file_name": path.name, "size": len(data), "unit": "Ban Chương trình",
+    uid = tech.post("/api/upload/init", json={"file_name": path.name, "video_format": "4K", "size": len(data), "unit": "Ban Chương trình",
                                               "md5": lower, "qc": {"result": "FAIL", "items": QC_ITEMS}}).json()["upload_id"]
     tech.put(f"/api/upload/{uid}", content=data)
     res = tech.post(f"/api/upload/{uid}/finish").json()
@@ -464,3 +466,100 @@ def test_admin_storage_settings(login):
     r = admin.post("/admin/settings", data={"storage_type": "ftp", "ftp_host": "127.0.0.1", "ftp_port": "1",
                                             "ftp_user": "a", "ftp_pass": "b", "action": "test"})
     assert "thất bại" in r.text
+
+
+# ---- File HD (.mxf) / 4K, folder con, the loai, MOD ------------------------
+
+def test_upload_format_decides_extension(login):
+    tech = login("tech1")
+    base = {"size": 10, "unit": config.UNITS[0], "md5": "0" * 32}
+
+    def init(name, **fmt):
+        return tech.post("/api/upload/init", json={**base, "file_name": name, **fmt}).status_code
+
+    assert init("a.mxf") == 200 and init("a.mp4") == 400                      # mac dinh la HD
+    assert init("a.MXF", video_format="HD") == 200 and init("a.mov", video_format="HD") == 400
+    assert init("a.mp4", video_format="4K") == 200 and init("a.mxf", video_format="4K") == 400
+    assert init("a.mxf", video_format="8K") == 400
+
+
+def test_hd_mxf_goes_to_hd_folder_and_always_gets_proxy(login, sample_mxf):
+    admin, tech = login("admin"), login("tech1")
+    unit, folder = "Trung tâm HTV Côn Đảo", "TrungtamHTVConDao"
+    assert admin.post("/admin/settings", data={"storage_type": "local"}).status_code == 303   # tat tao proxy
+    try:
+        res = upload(tech, sample_mxf, unit=unit)
+        wait_ready(res["file_id"])
+    finally:
+        admin.post("/admin/settings", data={"storage_type": "local", "create_proxy": "1"})
+    fid = res["file_id"]
+    with db_session() as conn:
+        f = conn.execute("SELECT * FROM files WHERE file_id = ?", (fid,)).fetchone()
+    assert f["video_format"] == "HD" and f["codec"] == "mpeg2video" and (f["width"], f["height"]) == (1920, 1080)
+    assert f["storage_path"] == f"{folder}/HD/{sample_mxf.name}" and f["duration_tc"] == "00:00:02:00"
+    # co du hai folder con, file goc giu nguyen
+    assert (config.LOCAL_STORAGE_DIR / folder / "4K").is_dir()
+    assert (config.LOCAL_STORAGE_DIR / f["storage_path"]).read_bytes() == sample_mxf.read_bytes()
+    # proxy van duoc tao du da tat: H.264 720p progressive, stereo tu 2 track mono
+    proxy = config.LOCAL_STORAGE_DIR / f["proxy_path"]
+    out = subprocess.run([config.FFPROBE_BIN, "-v", "error", "-print_format", "json", "-show_streams", str(proxy)],
+                         capture_output=True, check=True).stdout
+    streams = {s["codec_type"]: s for s in json.loads(out)["streams"]}
+    assert streams["video"]["codec_name"] == "h264" and streams["video"]["height"] == 720
+    assert streams["video"].get("field_order", "progressive") == "progressive"
+    assert streams["audio"]["channels"] == 2
+    page = admin.get(f"/review/{fid}").text
+    assert f'src="/media/{fid}/proxy"' in page and "data-original" not in page   # MXF khong phat duoc
+    r = tech.get(f"/media/{fid}/original", headers={"Range": "bytes=0-9"})
+    assert r.status_code == 206 and r.headers["content-type"] == "application/mxf"
+
+
+def test_hd_rejects_fake_mxf(login, sample_videos, tmp_path):
+    fake = tmp_path / "fake.mxf"
+    fake.write_bytes(sample_videos["h264"].read_bytes())        # MP4 doi duoi thanh .mxf
+    data = fake.read_bytes()
+    tech = login("tech1")
+    uid = tech.post("/api/upload/init", json={"file_name": fake.name, "size": len(data), "unit": config.UNITS[0],
+                                              "md5": md5_upper(fake)}).json()["upload_id"]
+    tech.put(f"/api/upload/{uid}", content=data)
+    r = tech.post(f"/api/upload/{uid}/finish")
+    assert r.status_code == 422 and "MXF" in r.json()["detail"]
+    assert not (config.TMP_DIR / f"{uid}.part").exists()
+
+
+def test_ticket_the_loai_htv8_and_layout(login):
+    sec = login("sec1")
+    html = sec.get("/tickets/new").text
+    assert len(config.THE_LOAI) == 23 and set(config.THE_LOAI_DON_VI) <= set(config.THE_LOAI)
+    for code, desc in config.THE_LOAI.items():
+        assert f'<option value="{code}" >{code} ({desc})</option>' in html
+    assert "HTV8" in html and new_ticket(sec, kenh="HTV8").status_code == 303
+    assert new_ticket(sec, the_loai="H1KL").status_code == 303
+    a, b, c = (html.index(f'name="{n}"') for n in ("assetform_id", "ten_chuong_trinh", "the_loai"))
+    assert a < b < c < html.index('name="nguon_cung_cap"')
+    assert "Đăng ký Phát sóng TTPHTL" in html and "File 4K" not in html
+
+
+def test_mod_has_business_roles_but_no_admin_pages(login, sample_videos):
+    admin = login("admin")
+    res = upload(login("tech1"), sample_videos["h264"], unit="Trung tâm Tin tức")
+    wait_ready(res["file_id"])
+    fid = res["file_id"]
+    assert admin.post("/admin/users/nobody/roles", data={"role": "mod"}).status_code == 303
+    try:
+        mod = login("nobody")
+        for url in ("/files", "/review", "/tickets", f"/review/{fid}"):   # ca file khac ban cua minh
+            assert mod.get(url).status_code == 200, url
+        for kind in ("ban_phu_trach", "bien_tap_vien"):
+            assert mod.post(f"/review/{fid}", data={"kind": kind, "result": "dat"}).status_code == 303
+        so = new_ticket(mod).headers["location"].rsplit("/", 1)[1]
+        assert mod.post(f"/tickets/{so}/attach", data={"file_id": fid}).status_code == 303
+        assert mod.get(f"/print/{so}").status_code == 200
+        home = mod.get("/").text
+        assert 'href="/files"' in home and "/admin/" not in home
+        assert mod.get("/admin/users").status_code == 403
+        assert mod.get("/admin/settings").status_code == 403
+        assert mod.post("/admin/users/nobody/roles", data={"role": "admin"}).status_code == 403
+        assert mod.post("/admin/settings", data={"storage_type": "local"}).status_code == 403
+    finally:
+        admin.post("/admin/users/nobody/roles", data={})

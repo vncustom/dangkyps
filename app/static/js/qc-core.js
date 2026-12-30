@@ -7,6 +7,7 @@
   'use strict';
 
   const MD5Stream = (typeof module !== 'undefined' && module.exports) ? require('./md5.js') : root.MD5Stream;
+  const MXF = (typeof module !== 'undefined' && module.exports) ? require('./qc-mxf.js') : root.QCMXF;
 
   // ---------- doc file ----------
   function blobReader(blob) {
@@ -16,7 +17,7 @@
     };
   }
 
-  async function md5File(reader, onProgress, chunk) {
+  async function md5File(reader, onProgress, chunk, onChunk) {
     chunk = chunk || 8 * 1024 * 1024;
     const h = new MD5Stream();
     let off = 0;
@@ -27,6 +28,7 @@
       if (cur.length === 0) throw new Error('Đọc file bị gián đoạn (file thay đổi hoặc không đọc được)');
       if (off < reader.size) next = reader.read(off, chunk);   // doc truoc khoi tiep theo trong luc bam
       h.update(cur);
+      if (onChunk) onChunk(cur, off - cur.length);
       if (onProgress) onProgress(off, reader.size);
     }
     return h.hex();
@@ -417,6 +419,12 @@
 
   // Chay tron bo Check: parse metadata -> MD5 -> danh gia
   async function runCheck(reader, meta, spec, onProgress) {
+    if (spec.container === 'MXF') {   // file HD: quet KLV cung luot doc voi MD5 de tinh bitrate
+      const info = await MXF.readHeader(reader);
+      const scanner = MXF.createScanner(info.start);
+      const md5 = await md5File(reader, onProgress, 0, scanner.feed);
+      return { info, md5, report: MXF.evaluate(info, scanner.stats, meta, md5, spec, { gib: fmt.gib, tc: frameCountToTc }) };
+    }
     const info = await readInfo(reader);
     const md5 = await md5File(reader, onProgress);
     return { info, md5, report: evaluate(info, meta, md5, spec) };
