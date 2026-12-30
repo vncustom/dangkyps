@@ -89,6 +89,7 @@ def connection_string() -> str:
 
 
 def connect_remote():
+    config.check_sql_allowed()
     import pyodbc   # import tre: thieu thu vien thi app van chay bang SQLite
     conn = pyodbc.connect(connection_string(), timeout=config.MSSQL_TIMEOUT)
     conn.timeout = 30

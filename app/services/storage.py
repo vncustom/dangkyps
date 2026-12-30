@@ -201,8 +201,16 @@ class FtpStorage(StorageBackend):
             ftp.close()
 
 
+def blocked_ftp(settings: dict) -> str:
+    """Ban test: FTP o may khac bi chan. Tra ve host bi chan, rong = duoc dung."""
+    host = settings.get("ftp_host", "")
+    if config.TEST_MODE and settings.get("storage_type", "ftp") == "ftp" and not config.is_local_host(host):
+        return host
+    return ""
+
+
 def get_storage(settings: dict) -> StorageBackend:
-    kind = settings.get("storage_type", "ftp")
+    kind = "local" if blocked_ftp(settings) else settings.get("storage_type", "ftp")
     if kind == "local":
         return LocalStorage(config.LOCAL_STORAGE_DIR)
     if kind == "ftp":

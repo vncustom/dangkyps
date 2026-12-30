@@ -1,3 +1,4 @@
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, HTTPException, Request
@@ -19,6 +20,9 @@ from htv_sso_fastapi import init_sso
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     logs.setup()
+    config.check_sql_allowed()   # dung ngay, truoc khi dung den du lieu
+    if config.TEST_MODE:
+        logging.getLogger("uvicorn.error").warning("BAN TEST: khong noi SQL Server / FTP o may khac")
     init_db()
     mssql_sync.start()  # nap du lieu tu SQL Server truoc; loi thi dung SQLite local
     with db_session() as conn:  # lan chay dau: tu nap user tu CSV

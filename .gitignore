@@ -10,6 +10,8 @@ __pycache__/
 
 # --- Cau hinh / bi mat ---
 .env
+# danh dau may test (khong bao gio dua len server that)
+.may-test
 
 # --- Du lieu runtime (DB, file upload, thumbnail, proxy, FTP local, log) ---
 data/

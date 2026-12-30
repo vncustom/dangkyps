@@ -84,7 +84,7 @@ cd D:\Kythuat\dangkyps; .\.venv\Scripts\python scripts\check_sqlserver.py
 **Trên máy này**, gom đúng những gì cần vào một thư mục (khoảng 230 MB, gồm cả `ffmpeg`, file CSV user và `.env`):
 
 ```powershell
-robocopy D:\Kythuat\dangkyps D:\dangkyps_chuyen /E /XD D:\Kythuat\dangkyps\.venv D:\Kythuat\dangkyps\data D:\Kythuat\dangkyps\.git D:\Kythuat\dangkyps\logs D:\Kythuat\dangkyps\.claude __pycache__ .pytest_cache /XF *.mp4 *.mxf *.log *.pdf
+robocopy D:\Kythuat\dangkyps D:\dangkyps_chuyen /E /XD D:\Kythuat\dangkyps\.venv D:\Kythuat\dangkyps\data D:\Kythuat\dangkyps\.git D:\Kythuat\dangkyps\logs D:\Kythuat\dangkyps\.claude __pycache__ .pytest_cache /XF *.mp4 *.mxf *.log *.pdf .may-test
 ```
 
 Chép thư mục `D:\dangkyps_chuyen` sang 10.1.1.211, đặt tên **`D:\dangkyps`** (USB, hoặc Remote Desktop rồi copy / paste).

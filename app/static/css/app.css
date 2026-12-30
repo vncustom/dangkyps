@@ -59,6 +59,8 @@ label.choice { display: inline-flex; align-items: center; gap: 6px; margin: 0; p
 label.choice:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 .mono { font-family: Consolas, monospace; font-size: 13px; word-break: break-all; }
 .muted { color: var(--muted); font-size: 13px; }
+.test-badge { background: #fa541c; color: #fff; font-weight: 700; font-size: 13px; padding: 3px 10px; border-radius: 4px; white-space: nowrap; }
+body.test-mode header.top { border-top: 4px solid #fa541c; }
 td form button, td .badge { white-space: nowrap; }
 td .note { min-width: 130px; }
 label.check { display: inline-flex; align-items: center; gap: 6px; margin: 0; font-size: 14px; font-weight: 400; cursor: pointer; }

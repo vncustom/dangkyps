@@ -61,4 +61,5 @@ templates.env.globals.update(
 
 def render(request: Request, name: str, user: dict | None = None, status_code: int = 200, **ctx):
     ctx.setdefault("user", user)
+    ctx.setdefault("test_mode", config.TEST_MODE)
     return templates.TemplateResponse(request, name, ctx, status_code=status_code)

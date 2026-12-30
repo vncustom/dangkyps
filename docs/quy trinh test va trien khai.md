@@ -14,11 +14,27 @@
 | Video nằm ở FTP `10.1.1.104`, không phải 211; cấu hình FTP nằm trong database | Chặn 211 rồi, app test vẫn ghi đè / xóa được video thật |
 | PHTL-KT02 ở trong domain và **tường lửa profile Domain đang tắt** (kiểm tra ngày 30/12/2026) | Luật chặn của Windows Firewall không có tác dụng |
 
-Cách "cắt" chắc chắn là cấu hình: máy test dùng `.env` riêng, database riêng, lưu file cục bộ.
+Cách "cắt" chắc chắn là cấu hình: máy test dùng `.env` riêng, database riêng, lưu file cục bộ, và bật **chốt chế độ test**.
+
+## Chốt chế độ test
+
+Bật khi có `APP_ENV=test` trong `.env`, **hoặc** có file `.may-test` (ghi tên máy) ở thư mục app. File `.may-test` giữ chốt kể cả khi `.env` bị thay bằng `.env` của server thật.
+
+Khi bật:
+
+- App **không khởi động** nếu `MSSQL_SERVER` trỏ sang máy khác.
+- FTP ở máy khác bị bỏ qua, file lưu vào thư mục cục bộ; trang **Storage** báo rõ.
+- Mọi trang có nhãn **BẢN TEST**, tiêu đề tab có `[TEST]`, phiếu in ra ghi không có giá trị.
+
+Server thật không có cả hai dấu hiệu nên chạy như cũ. `.may-test` không nằm trong git; nếu lỡ chép sang máy khác tên thì cũng không bật.
+
+Chốt **không** chặn đăng nhập HTV SSO (máy test vẫn hỏi máy chủ SSO) và không chặn được việc bạn mở SSMS hay trình duyệt vào server thật.
 
 ---
 
 ## A. Chuẩn bị máy test (làm một lần)
+
+> Máy **PHTL-KT02 đã làm xong A1–A5 ngày 30/12/2026**: `.env` cũ ở `D:\Kythuat\env-server-that.bak`, database cũ ở `data\cu-noi-211`. Còn lại bước A6.
 
 **1.** Tắt app (Ctrl+C ở cửa sổ `run.bat`). Nếu từng chạy `setup.bat` trên máy này thì tắt cả tác vụ nền: `schtasks /end /tn DangKyPhatSong`.
 
@@ -42,6 +58,7 @@ notepad D:\Kythuat\dangkyps\.env
 
 ```
 # BAN TEST - may nay KHONG noi server that
+APP_ENV=test
 SECRET_KEY=chi-dung-cho-may-test
 DB_PATH=data/test/dkps.db
 MSSQL_SERVER=
@@ -52,10 +69,30 @@ HTV_SSO_SECRET=<chép từ env-server-that.bak>
 
 Giữ dòng `#` ở đầu file. Muốn test đăng nhập bằng mật khẩu thì mật khẩu là `DEFAULT_PASSWORD` (chưa khai báo thì là mật khẩu mặc định trong mã).
 
-**5.** Chạy `.\run.bat`. Lần đầu app tự nạp user từ file CSV. Đăng nhập admin, vào **Storage** và kiểm tra đủ 2 điều, thiếu một điều thì tắt app ngay:
+Rồi tạo file đánh dấu máy test:
 
+```powershell
+Set-Content -Path D:\Kythuat\dangkyps\.may-test -Value $env:COMPUTERNAME
+```
+
+**5.** Chạy `.\run.bat`. Lần đầu app tự nạp user từ file CSV (đợi khoảng một phút). Đăng nhập admin, vào **Storage** và kiểm tra, thiếu một điều thì tắt app ngay:
+
+- Đầu trang có nhãn **BẢN TEST**.
 - Loại storage là **Thư mục cục bộ**.
 - Khung Cơ sở dữ liệu ghi **Đang dùng SQLite local**.
+
+**Mang vai trò đã gán sang.** Database mới chỉ có tài khoản `admin` mặc định, các vai trò gán trong app còn nằm ở database cũ. Chép riêng bảng vai trò (chỉ đọc database cũ), rồi nhấn F5:
+
+```powershell
+cd D:\Kythuat\dangkyps
+@'
+import sqlite3
+c = sqlite3.connect("file:data/test/dkps.db", uri=True)
+c.execute("attach database 'file:data/cu-noi-211/dkps.db?mode=ro' as cu")
+with c:
+    print("them vai tro:", c.execute("insert or ignore into user_roles select username, role from cu.user_roles").rowcount)
+'@ | .\.venv\Scripts\python -
+```
 
 **6.** (Nên làm) Khóa từ phía server: **đổi mật khẩu `web_htv`** và chỉ ghi mật khẩu mới vào `.env` trên 211. Khi đó dù máy test cấu hình nhầm cũng không đăng nhập được. Chạy trong SSMS trên 211:
 

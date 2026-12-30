@@ -1,5 +1,7 @@
 """Cau hinh ung dung: doc .env (neu co) va bien moi truong."""
 import os
+import re
+import socket
 from pathlib import Path
 
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -18,6 +20,39 @@ def _load_env_file() -> None:
 
 
 _load_env_file()
+
+
+# ---- che do test (may phat trien) -------------------------------------------
+# Bat khi co APP_ENV=test, HOAC co file .may-test ghi ten may o thu muc app. File nay khong nam trong git
+# va giu chot ke ca khi .env bi thay bang .env cua server that. Chep nham sang may khac thi khong bat.
+def _is_test_mode() -> bool:
+    if os.environ.get("APP_ENV", "").strip().lower() == "test":
+        return True
+    try:
+        name = (BASE_DIR / ".may-test").read_text(encoding="utf-8-sig").strip()
+    except OSError:
+        return False
+    return name.lower() in ("", socket.gethostname().lower())
+
+
+TEST_MODE = _is_test_mode()
+
+
+def is_local_host(server: str) -> bool:
+    """Dia chi SQL Server / FTP nam tren chinh may nay."""
+    host = server.strip().lower().removeprefix("tcp:")
+    if host in ("::1", "[::1]"):
+        return True
+    return re.split(r"[\\,]", host)[0] in ("", ".", "localhost", "127.0.0.1", "(local)", "(localdb)",
+                                            socket.gethostname().lower())
+
+
+def check_sql_allowed() -> None:
+    """Ban test tu choi noi SQL Server o may khac (tranh ghi vao du lieu that)."""
+    if TEST_MODE and MSSQL_SERVER and not is_local_host(MSSQL_SERVER):
+        raise RuntimeError(
+            f"BAN TEST: tu choi noi SQL Server '{MSSQL_SERVER}'. May test chi duoc dung SQL Server tren chinh "
+            "may nay - hay sua MSSQL_SERVER trong .env (de trong = chi dung SQLite).")
 
 
 def _path(name: str, default: str) -> Path:

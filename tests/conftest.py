@@ -19,6 +19,8 @@ import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
 
 from app import config  # noqa: E402
+
+config.TEST_MODE = False   # may phat trien co file .may-test; test_guard.py tu bat khi can
 from app.db import db_session, init_db  # noqa: E402
 from app.main import app  # noqa: E402
 from app.services.importer import import_users_csv  # noqa: E402

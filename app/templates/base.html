@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>{% block title %}Đăng ký Phát sóng TTPHTL{% endblock %} - HTV</title>
+<title>{% if test_mode %}[TEST] {% endif %}{% block title %}Đăng ký Phát sóng TTPHTL{% endblock %} - HTV</title>
 <link rel="stylesheet" href="{{ asset('css/app.css') }}">
 </head>
-<body>
+<body{% if test_mode %} class="test-mode"{% endif %}>
 <header class="top">
   <a href="/" class="logo"><img src="{{ asset('img/logo.png') }}" alt="HTV"></a>
   <span class="title">Đăng ký Phát sóng TTPHTL</span>
+  {% if test_mode %}<span class="test-badge" title="Máy thử nghiệm: dữ liệu ở đây không phải dữ liệu thật">BẢN TEST</span>{% endif %}
   {% if user %}
   <nav>
     {% set p = request.url.path %}

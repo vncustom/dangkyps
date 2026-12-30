@@ -11,7 +11,7 @@ from app.db import get_db, get_settings, set_setting
 from app.security import hash_password, require_roles
 from app.services import mssql_sync
 from app.services.importer import import_users_csv
-from app.services.storage import get_storage
+from app.services.storage import blocked_ftp, get_storage
 from app.web import render
 
 router = APIRouter(prefix="/admin")
@@ -129,7 +129,8 @@ def reimport(user: dict = Depends(admin_only), conn: sqlite3.Connection = Depend
 @router.get("/settings")
 def settings_page(request: Request, user: dict = Depends(admin_only),
                   conn: sqlite3.Connection = Depends(get_db), msg: str = ""):
-    return render(request, "admin_settings.html", user, s=get_settings(conn), msg=msg, db=mssql_sync.status())
+    s = get_settings(conn)
+    return render(request, "admin_settings.html", user, s=s, msg=msg, db=mssql_sync.status(), blocked=blocked_ftp(s))
 
 
 @router.post("/settings")
@@ -144,6 +145,9 @@ def save_settings(request: Request, storage_type: str = Form(...), ftp_host: str
                   ftp_user=ftp_user.strip(), ftp_pass=ftp_pass, ftp_base_dir=ftp_base_dir.strip() or "/",
                   create_proxy="1" if create_proxy else "0")
     if action == "test":
+        if blocked_ftp(values):
+            return render(request, "admin_settings.html", user, s=values, blocked=ftp_host.strip(),
+                          error="BẢN TEST: không kết nối FTP ở máy khác")
         try:
             storage = get_storage(values)
             storage.exists("__ping__")
