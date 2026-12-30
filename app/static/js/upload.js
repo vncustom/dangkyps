@@ -182,7 +182,7 @@
       catch (e) {
         failed = true;
         row.querySelector('.status').textContent = 'Lỗi: ' + e.message;
-        row.querySelector('.progress > div').style.background = '#f0546a';
+        row.querySelector('.progress > div').style.background = 'var(--bad)';
       }
     }
     lock(false); input.value = ''; results.innerHTML = ''; checked.clear();

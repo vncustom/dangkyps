@@ -59,6 +59,16 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 | `STORAGE_TYPE`, `FTP_*` | `ftp`, `127.0.0.1:2121` | Giá trị khởi tạo của cấu hình storage (sửa sau ở trang **Storage**) |
 | `CREATE_PROXY` | `1` | `1` = tạo bản proxy H.264 720p khi upload (player duyệt xem bản này); `0` = xem trực tiếp file gốc |
 | `TICKET_START`, `FILE_ID_START` | `1` | Số phiếu / File ID bắt đầu (chỉ áp dụng khi bảng còn trống) |
+| `MSSQL_*` | trống | Đồng bộ SQL Server, xem [docs/sql server.md](docs/sql%20server.md) |
+| `HTV_SSO_*` | trống | Đăng nhập SSO HTV, xem `.env.example` |
+
+## Tài liệu
+
+| File | Nội dung |
+|---|---|
+| [`docs/van hanh.md`](docs/van%20hanh.md) | Cài đặt server, **đưa vào production sau giai đoạn test** (mục 4), backup, cập nhật, sự cố |
+| [`docs/sql server.md`](docs/sql%20server.md) | Đồng bộ SQL Server |
+| [`docs/doi-tac-api.md`](docs/doi-tac-api.md), [`docs/doi-tac-du-lieu.md`](docs/doi-tac-du-lieu.md) | Gửi cho đối tác: cách gọi API, trường đọc / ghi |
 
 ## Phân quyền
 
@@ -74,6 +84,7 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 
 AssetForm ID không bắt buộc khi lập phiếu. Thư ký bấm **Cấp ID Etere** (bắt buộc đã có Tên chương trình và Thể loại) → **AssetForm Status** = `True`. App của đối tác thấy phiếu đang chờ, ghi AssetForm ID về và Status trở lại `False`.
 
+- Trong lúc chờ, trang phiếu và danh sách phiếu tự hỏi lại 5 giây một lần và hiện ID, không cần F5.
 - Đối tác gọi qua API `/api/partner/v1`, đọc phiếu và tình trạng duyệt, chỉ ghi được AssetForm ID và AssetForm Status.
 - Chỉ máy đã đăng ký ở trang **Máy đối tác** (MOD / admin, tối đa 3 máy) mới gọi được; mỗi lời gọi được ký bằng khóa nằm trong kho khóa Windows của máy đó.
 - Tài liệu gửi đối tác: [`docs/doi-tac-api.md`](docs/doi-tac-api.md), [`docs/doi-tac-du-lieu.md`](docs/doi-tac-du-lieu.md); code mẫu: thư mục [`partner`](partner).
@@ -101,7 +112,7 @@ Yêu cầu thông số **File 4K** (tạm thời) nằm ở `QC_SPEC` trong `app
 | Start timecode | 00:00:00:00 |
 
 Các mục còn lại (tên file, dung lượng, bitrate, GOP, loudness, MD5...) chỉ hiển thị (INFO).
-Yêu cầu thông số **File HD** nằm ở `QC_SPEC_HD`:
+Yêu cầu thông số **File HD** (1080i50: 25 khung hình xen kẽ = 50 field mỗi giây) nằm ở `QC_SPEC_HD`:
 
 | Mục | Điều kiện đạt |
 |---|---|

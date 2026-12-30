@@ -2,7 +2,7 @@
 import sqlite3
 from datetime import date, datetime
 
-from fastapi import APIRouter, Depends, Form, HTTPException, Request
+from fastapi import APIRouter, Depends, Form, HTTPException, Query, Request
 from fastapi.responses import RedirectResponse
 
 from app import config
@@ -102,6 +102,18 @@ def ticket_create(request: Request, assetform_id: str = Form(""), kenh: str = Fo
          nguon_cung_cap, ghi_chu.strip(), user["username"], now_str(),
          int(action == REQUEST_ETERE and not new_id)))
     return RedirectResponse(f"/tickets/{cur.lastrowid}", status_code=303)
+
+
+@router.get("/api/tickets/assetform-status")
+def assetform_status(so: list[int] = Query([]), user: dict = Depends(thu_ky),
+                     conn: sqlite3.Connection = Depends(get_db)):
+    """Trang phieu hoi lai dinh ky de tu hien AssetForm ID khi doi tac cap (static/js/assetform.js)."""
+    so = so[:500]
+    rows = conn.execute(
+        f"SELECT so_phieu, assetform_id, assetform_status FROM tickets WHERE so_phieu IN ({','.join('?' * len(so))})",
+        so) if so else []
+    return {str(r["so_phieu"]): {"assetFormId": r["assetform_id"],
+                                 "waiting": bool(r["assetform_status"]) and not r["assetform_id"]} for r in rows}
 
 
 @router.get("/tickets/{so_phieu}")

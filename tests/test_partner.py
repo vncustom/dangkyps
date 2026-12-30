@@ -226,3 +226,20 @@ def test_partner_statistics(login, machines, sample_videos, clean_devices, tmp_p
     assert call(m, "GET", "/tickets?from=13-2026").status_code == 400
     assert call(m, "GET", "/tickets?from=2030-01-01").json()["total"] == 0
     assert len(call(m, "GET", "/tickets?pageSize=1&page=2").json()["tickets"]) <= 1
+
+
+def test_page_polls_assetform_status(login):
+    sec = login("sec1")
+    so = so_of(new_ticket(sec, assetform_id="", action="request_etere"))
+    url = f"/api/tickets/assetform-status?so={so}&so=999999"
+    assert sec.get(url).json() == {str(so): {"assetFormId": "", "waiting": True}}
+    assert f'data-waiting="{so}"' in sec.get(f"/tickets/{so}").text
+    assert f'data-waiting="{so}"' in sec.get("/tickets").text
+
+    with db_session() as conn:
+        conn.execute("UPDATE tickets SET assetform_id = 'ET-9', assetform_status = 0 WHERE so_phieu = ?", (so,))
+    assert sec.get(url).json()[str(so)] == {"assetFormId": "ET-9", "waiting": False}
+    assert f'data-waiting="{so}"' not in sec.get(f"/tickets/{so}").text
+    assert sec.get("/api/tickets/assetform-status").json() == {}
+    assert make_client().get(url).status_code == 401
+    assert login("tech1").get(url).status_code == 403

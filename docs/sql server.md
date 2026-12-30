@@ -16,6 +16,9 @@ Lưu ý:
 - Database còn trống thì **máy chạy app đầu tiên** chép dữ liệu SQLite của nó lên làm dữ liệu gốc. Hãy chạy máy chính thức đầu tiên, hoặc xóa dữ liệu test trước (`van hanh.md` mục 4).
 - Máy chưa từng đồng bộ mà kết nối vào database đã có dữ liệu thì **lấy theo SQL Server**; bản SQLite cũ được lưu thành `data\dkps-truoc-dong-bo-<ngày giờ>.db`.
 - Video, thumbnail, proxy vẫn nằm trên storage (FTP), không vào SQL Server.
+- App đối tác ghi AssetForm ID **qua API của app**, không ghi thẳng vào SQL Server (ghi thẳng thì app không thấy).
+- Cập nhật phiên bản có bảng / cột mới: app tự thêm vào SQL Server khi khởi động (user `web_htv` cần quyền tạo bảng, `sqlserver_setup.sql` đã cấp).
+- Đã chạy thật thì máy thử nghiệm **không được trỏ vào cùng database**.
 
 ## 2. Cài đặt trên máy SQL Server (10.1.1.211)
 
@@ -125,6 +128,6 @@ Thấy `[OK]` thì khởi động lại app. Trên web, đăng nhập admin → 
   ```
 
 - Xóa `data\dkps.db` **không** xóa dữ liệu: lần chạy sau app nạp lại từ SQL Server.
-- Xóa dữ liệu test: dùng `scripts\reset_test_data.py`, việc xóa được đẩy lên SQL Server khi app chạy lại.
+- Xóa dữ liệu test: dùng `scripts\reset_test_data.py`, việc xóa được đẩy lên SQL Server khi app chạy lại. Trình tự đầy đủ khi đưa vào production: `van hanh.md` mục 4.
 - Muốn làm lại hoàn toàn: dừng app, `DROP DATABASE [DangKyPhatSong]`, chạy lại `sqlserver_setup.sql`,
   rồi mới khởi động app.

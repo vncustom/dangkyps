@@ -6,7 +6,7 @@ Mục lục
 1. [Yêu cầu server](#1-yêu-cầu-server)
 2. [Chép source code sang server chính thức](#2-chép-source-code-sang-server-chính-thức)
 3. [Cấu hình `.env` cho production](#3-cấu-hình-env-cho-production)
-4. [Xóa dữ liệu test trước khi chạy thật](#4-xóa-dữ-liệu-test-trước-khi-chạy-thật)
+4. [Đưa vào production sau giai đoạn test](#4-đưa-vào-production-sau-giai-đoạn-test)
 5. [Chạy lần đầu và thiết lập ban đầu](#5-chạy-lần-đầu-và-thiết-lập-ban-đầu)
 6. [Chạy thường trực (tự chạy lại khi khởi động máy)](#6-chạy-thường-trực)
 7. [Vận hành hằng ngày](#7-vận-hành-hằng-ngày)
@@ -33,7 +33,7 @@ Mục lục
 
 | Chép | Không chép |
 |---|---|
-| `app\`, `scripts\`, `docs\`, `requirements.txt`, `run.bat`, `htv_sso_fastapi.py`, `README.md` | `.venv\` (tạo lại trên server), `__pycache__\`, `.pytest_cache\` |
+| `app\`, `scripts\`, `docs\`, `partner\`, `requirements.txt`, `setup.bat`, `run.bat`, `.env.example`, `htv_sso_fastapi.py`, `README.md` | `.venv\` (tạo lại trên server), `__pycache__\`, `.pytest_cache\` |
 | `ffmpeg\` (cả thư mục, vì không nằm trong git) | `data\` của máy dev (chứa dữ liệu test, xem mục 4) |
 | `tailieu chuan bi lam app\Danh sách_user.csv` (không nằm trong git) | `.env` của máy dev (tạo `.env` mới cho server, mục 3) |
 | `tests\` (tùy chọn) | file `.mp4` / `.mxf` test |
@@ -106,11 +106,51 @@ Các giá trị **bắt buộc đổi** so với máy dev:
 | `HTV_SSO_SECRET`, `HTV_SSO_SERVER_URL`, `HTV_SSO_APP_URL`, `HTV_SSO_VERIFY_SLO` | Nếu dùng đăng nhập SSO HTV: secret phải **giống hệt** Dashboard SSO. Để trống secret = từ chối mọi token SSO (chỉ đăng nhập bằng user/mật khẩu) |
 | `FILE_ID_START`, `TICKET_START` | Số File ID / Số phiếu bắt đầu (chỉ có tác dụng khi bảng còn trống, xem mục 4) |
 | `DB_PATH` | Mặc định `data\dkps.db`. Có thể đặt sang ổ khác (thư mục `tmp` nằm cùng thư mục với file DB) |
-| `CREATE_PROXY` | Để `1` (mặc định): tạo proxy 720p, player duyệt xem proxy cho nhẹ băng thông |
+| `CREATE_PROXY` | Đặt `1`: tạo proxy 720p, player duyệt xem proxy cho nhẹ băng thông. Lưu ý `.env.example` (và `.env` do `setup.bat` tạo) đang ghi `0` – khi đó file 4K được xem bằng file gốc (file HD vẫn luôn có proxy). Bật lại được ở trang **Storage** |
+| `MSSQL_SERVER`, `MSSQL_DATABASE`, `MSSQL_USER`, `MSSQL_PASSWORD`, `MSSQL_DRIVER` | Nếu dùng SQL Server, xem [sql server.md](sql%20server.md). Để trống `MSSQL_SERVER` = chỉ dùng SQLite |
 
 > Lưu ý: cấu hình storage được **lưu trong CSDL** (bảng `settings`) sau lần lưu đầu tiên ở trang **Storage**. Giá trị `FTP_*` trong `.env` chỉ là giá trị khởi tạo. Nếu copy DB từ máy dev sang, storage sẽ vẫn trỏ về FTP test → vào trang Storage kiểm tra lại.
 
-## 4. Xóa dữ liệu test trước khi chạy thật
+## 4. Đưa vào production sau giai đoạn test
+
+Làm **theo đúng thứ tự** dưới đây, dù production là chính máy đang test hay một server khác.
+
+### 4.1 Chuẩn bị (app test còn đang chạy)
+
+- [ ] Code đã chốt: đã commit (và push nếu server lấy code bằng `git`), `.\.venv\Scripts\python -m pytest -q` pass.
+- [ ] Ghi lại những gì cần giữ: vai trò đã gán ở trang **Người dùng**, cấu hình trang **Storage**.
+- [ ] **Backup** `data\`, `.env` (mục 7.2) và database SQL Server nếu có ([sql server.md](sql%20server.md) mục 5).
+- [ ] Báo người dùng và đối tác thời điểm chuyển; tắt app đối tác trong lúc chuyển.
+- [ ] Dừng app: `schtasks /end /tn DangKyPhatSong`, hoặc Ctrl+C ở cửa sổ `run.bat`.
+
+### 4.2 Bảo mật (bắt buộc)
+
+- [ ] `.env` có dòng `SECRET_KEY=` với chuỗi ngẫu nhiên của riêng server này (mục 3). **Thiếu dòng này** thì app dùng khóa mặc định ghi sẵn trong mã nguồn, ai biết khóa đó có thể giả phiên đăng nhập admin.
+- [ ] Đổi `DEFAULT_PASSWORD`. Mật khẩu của user **đã nạp** không tự đổi theo: chạy `.\.venv\Scripts\python scripts\import_users.py --reset` để đặt lại cho mọi user trong CSV.
+- [ ] Đổi mật khẩu riêng cho tài khoản admin (đang giống mọi người): tạm đặt `ALLOW_PASSWORD_CHANGE=1`, admin đăng nhập và đổi, rồi trả về `0` và khởi động lại.
+- [ ] Khóa hoặc gỡ vai trò các tài khoản chỉ dùng để thử.
+- [ ] App chạy HTTP thường: chỉ mở trong mạng nội bộ, không đưa ra internet.
+
+### 4.3 Xóa dữ liệu test
+
+Làm theo mục 4.5 bên dưới. Script **giữ lại máy đối tác đã đăng ký**: vào trang **Máy đối tác** gỡ các máy chỉ dùng để thử.
+
+Nếu dùng SQL Server:
+
+- [ ] Sau khi xóa, khởi động app một lần rồi xem trang **Storage**, khung **Cơ sở dữ liệu**: đang kết nối SQL Server và không còn thay đổi chờ đẩy. Lúc đó dữ liệu test trên SQL Server mới được xóa.
+- [ ] Production là server khác: server mới dùng cùng `MSSQL_*` sẽ lấy user, vai trò, cấu hình storage từ SQL Server. Máy test **phải bỏ `MSSQL_SERVER`** (hoặc trỏ sang database khác) – hai máy cùng ghi một database sẽ đè số phiếu và File ID của nhau.
+
+### 4.4 Cấu hình production và nghiệm thu
+
+- [ ] `.env`: FTP thật, `CREATE_PROXY=1`, SSO (`HTV_SSO_APP_URL` là địa chỉ production), `MSSQL_*` (mục 3).
+- [ ] Chạy thường trực bằng `setup.bat` (mục 6). Đóng cửa sổ `run.bat` đang chạy tay trước đó để không giành cổng.
+- [ ] Trang **Storage** → **Kiểm tra kết nối** (cấu hình lưu trong CSDL có thể vẫn trỏ FTP test).
+- [ ] Đối tác đổi `DKPS_URL` sang địa chỉ production; MOD đăng ký máy thật ở trang **Máy đối tác**; đối tác xóa asset thử bên Etere và thay phần code giả lập bằng code thật.
+- [ ] Nghiệm thu: 1 file HD và 1 file 4K đi hết quy trình Check → Upload → duyệt → tạo phiếu → **Cấp ID Etere** → đối tác trả ID (trang phiếu tự hiện) → in phiếu.
+- [ ] Xóa dữ liệu nghiệm thu (chạy lại mục 4.5) để số phiếu, File ID bắt đầu đúng.
+- [ ] Đặt lịch backup hằng ngày (mục 7.2).
+
+### 4.5 Xóa dữ liệu test
 
 > Nếu đã bật SQL Server (xem `sql server.md`), xóa file `data\dkps.db` không xóa dữ liệu vì app nạp lại từ SQL Server. Xem mục 5 của tài liệu đó.
 
@@ -125,7 +165,7 @@ Dữ liệu test nằm ở:
 
 > **Làm trước:** dừng app và **backup** (mục 7.2). Xóa là không phục hồi được.
 
-### Cách A – xóa dữ liệu nghiệp vụ, GIỮ user và vai trò (khuyên dùng)
+#### Cách A – xóa dữ liệu nghiệp vụ, GIỮ user và vai trò (khuyên dùng)
 
 Giữ nguyên danh sách user, vai trò đã gán ở trang Người dùng, cấu hình Storage. Chỉ xóa file, đánh giá, phiếu và các file phụ.
 
@@ -139,7 +179,7 @@ cd D:\dangkyps
 
 Script xóa: file, đánh giá, phiếu, upload dở trong CSDL; file tạm; **đặt lại bộ đếm** để File ID / Số phiếu bắt đầu lại từ `FILE_ID_START` / `TICKET_START` trong `.env` khi khởi động lại app. Script **không** động tới user, vai trò, cấu hình storage.
 
-### Cách B – làm sạch hoàn toàn (kể cả user và vai trò)
+#### Cách B – làm sạch hoàn toàn (kể cả user và vai trò)
 
 ```powershell
 # Dừng app (schtasks /end /tn DangKyPhatSong), rồi:
@@ -149,11 +189,11 @@ Remove-Item data\tmp\* -Recurse -ErrorAction SilentlyContinue
 
 Khi khởi động lại, app tạo DB mới và nạp lại user từ CSV với mật khẩu mặc định. **Phải gán lại vai trò** (`mod`, `ky_thuat`, `bien_tap_vien`, `thu_ky`) ở trang Người dùng và nhập lại cấu hình Storage.
 
-### Xóa video test trên FTP storage (cả hai cách)
+#### Xóa video test trên FTP storage (cả hai cách)
 
 Script không xóa file trên FTP. Dùng FileZilla (hoặc công cụ FTP khác) vào `FTP_BASE_DIR` và xóa các folder/file test. Nếu FTP chỉ dùng cho app này, xóa sạch nội dung bên trong `FTP_BASE_DIR` (giữ lại chính thư mục gốc). Đây là thao tác tay duy nhất cần cẩn thận: **đừng xóa nhầm FTP đang chứa dữ liệu khác**.
 
-### Kiểm tra sau khi xóa
+#### Kiểm tra sau khi xóa
 
 1. Khởi động app (mục 5), đăng nhập admin.
 2. Trang **1. Upload file** → bảng "Danh sách file" trống; trang **3-4. Phiếu phát sóng** trống.
@@ -171,6 +211,7 @@ Checklist lần đầu (đăng nhập bằng tài khoản admin):
 - [ ] Mật khẩu: người dùng không tự đổi được (`ALLOW_PASSWORD_CHANGE=0`). Nếu muốn các tài khoản admin có mật khẩu riêng thì đặt `DEFAULT_PASSWORD` khác mặc định **trước khi nạp user lần đầu**, hoặc tạm bật `ALLOW_PASSWORD_CHANGE=1` để admin tự đổi rồi tắt lại.
 - [ ] Trang **Storage** → nhập thông tin FTP thật → **Kiểm tra kết nối** → **Lưu**.
 - [ ] Trang **Người dùng** → gán vai trò chức năng: `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in), `mod` (MOD: cả các quyền trên và Ban phụ trách, không vào trang Người dùng / Storage). Có thể lọc theo Ban / vai trò.
+- [ ] Nếu dùng app đối tác cấp AssetForm ID: MOD đăng ký máy ở trang **Máy đối tác** (mục 7.8).
 - [ ] Kiểm tra **Ban phụ trách** thấy đúng file của đơn vị mình (quy đổi `ds_ban` → đơn vị ở `DS_BAN_TO_UNIT` trong `app\config.py`; user thuộc `Ban TGĐ`, `Phat_Thanh`, `Test` chưa có đơn vị tương ứng nên không duyệt được file của đơn vị nào).
 - [ ] Chạy thử trọn quy trình bằng 1 file nhỏ: Check → Upload → duyệt (Ban phụ trách + Biên tập viên) → tạo phiếu → in. Sau đó dọn dữ liệu thử (mục 4).
 
@@ -204,6 +245,7 @@ Quy tắc quan trọng:
 1. **Kỹ thuật**: chọn loại **File HD** (mặc định, `.mxf`) hoặc **File 4K** (`.mp4`) → chọn file → chọn **Đơn vị (ban phụ trách duyệt)** (bắt buộc) → **Check file** → xem kết quả → **Upload**. File upload xong nằm ở `<FTP_BASE_DIR>\<TenDonViKhongDau>\<HD|4K>\<tên file>`, ví dụ `BanChuyendeKhoagiao\HD\abc.mxf`.
 2. **Ban phụ trách + Biên tập viên**: vào trang duyệt, xem file, chọn Đạt / Không đạt (Không đạt bắt buộc nhận xét).
 3. **Thư ký**: tạo phiếu, chọn file đã được **cả hai** đánh giá Đạt, in phiếu.
+4. **AssetForm ID**: thư ký bấm **Cấp ID Etere** (cần có Tên chương trình và Thể loại) hoặc tự gõ. Khi đang chờ đối tác, trang phiếu và danh sách phiếu **tự hiện ID** sau vài giây, không cần F5.
 
 Lưu ý cho kỹ thuật: upload gửi nguyên file một lần – **không đóng tab / không để máy ngủ** trong lúc upload. Nếu mất kết nối phải Upload lại từ đầu. Mỗi lần Upload cần Check trước (MD5 lấy từ lúc Check).
 
@@ -263,7 +305,7 @@ Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); 
 
 1. Chọn lúc không có ai upload. Dừng app (`schtasks /end /tn DangKyPhatSong`).
 2. Backup (mục 7.2).
-3. Lấy code mới: `git pull` (nếu clone) hoặc chép đè `app\`, `scripts\`, `docs\`, `requirements.txt`, `run.bat`, `htv_sso_fastapi.py`. **Không** chép đè `.env`, `data\`, `ffmpeg\`, file CSV.
+3. Lấy code mới: `git pull` (nếu clone) hoặc chép đè `app\`, `scripts\`, `docs\`, `partner\`, `requirements.txt`, `setup.bat`, `run.bat`, `htv_sso_fastapi.py`. **Không** chép đè `.env`, `data\`, `ffmpeg\`, file CSV.
 4. Nếu `requirements.txt` thay đổi: `.\.venv\Scripts\python -m pip install -r requirements.txt`.
 5. Khởi động lại app (`schtasks /run /tn DangKyPhatSong`). CSDL tự thêm cột mới khi cần (migrate tự động, không mất dữ liệu).
 6. Trình duyệt người dùng tự nhận JS/CSS mới; nếu giao diện còn cũ, bảo họ Ctrl+F5.
@@ -285,4 +327,6 @@ Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); 
 | Player xem file bị giật / không phát | HEVC 4K cần máy xem giải mã được (thường cần GPU). Kiểm tra file có bản proxy không (trang Storage bật **Tạo bản proxy** cho các file upload sau đó); proxy lỗi thì player mới xem file gốc |
 | Ban phụ trách không thấy file cần duyệt | `ds_ban` của họ chưa quy đổi được sang đúng đơn vị → bổ sung `DS_BAN_TO_UNIT`; hoặc user chưa có đúng vai trò trưởng/phó ban trong CSV |
 | `database is locked` | Hiếm gặp; do có tiến trình khác mở file DB (backup đang chạy, công cụ xem SQLite). Đóng tiến trình đó |
+| Phiếu chờ mãi không có AssetForm ID | App đối tác chưa chạy, máy chưa đăng ký / đã bị gỡ, hoặc đồng hồ lệch quá 5 phút. Xem cột **Dùng gần nhất** ở trang Máy đối tác. Thư ký vẫn gõ tay ID được |
+| Trang phiếu không tự hiện ID sau khi cập nhật phiên bản | App chưa được khởi động lại, hoặc trình duyệt còn trang cũ (F5 một lần) |
 | Cổng 8004 đã bị dùng | Có bản app khác đang chạy → dừng nó, hoặc `run.bat 8080` |

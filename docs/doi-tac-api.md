@@ -20,6 +20,8 @@ App của đối tác (giao diện tùy bạn) **đọc được** thông tin ph
 2. Với mỗi phiếu, tạo asset trong Etere. **Tìm trước khi tạo**: nếu lần ghi trước bị lỗi mạng, phiếu vẫn còn trong danh sách.
 3. Ghi về: `PATCH /tickets/{soPhieu}/assetform` với `{"assetFormId": "ET-000123", "assetFormStatus": false}`.
 
+Ghi xong, trang phiếu đang mở của thư ký tự hiện ID sau vài giây.
+
 Lúc được xin cấp ID, phiếu chắc chắn có tên chương trình, thể loại, kênh, ngày phát sóng; **file có thể chưa được nạp** (`file` = `null`). Khi đã có ID, nút *Cấp ID Etere* trên web bị khóa.
 
 ## 2. Đăng ký máy (thay cho API key)
@@ -236,6 +238,6 @@ Lời gọi **ghi vào dữ liệu thật**: hỏi quản trị phiếu nào đ�
 
 - [ ] *Ký hiệu máy* trên app trùng cột *Ký hiệu* trên web.
 - [ ] Thư ký bấm *Cấp ID Etere*, app thấy phiếu trong danh sách chờ.
-- [ ] Ghi ID xong: web hiện đúng ID, AssetForm Status = False, phiếu rời danh sách chờ.
+- [ ] Ghi ID xong: trang phiếu tự hiện đúng ID (không cần F5), AssetForm Status = False, phiếu rời danh sách chờ.
 - [ ] Chép app sang máy chưa đăng ký thì bị từ chối.
 - [ ] Nhờ MOD gỡ máy: app báo lỗi rõ ràng, không treo.
