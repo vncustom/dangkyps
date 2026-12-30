@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Máy đối tác{% endblock %}
+{% block content %}
+<h1>Máy đối tác <span class="muted">({{ devices|length }} / {{ max_devices }})</span></h1>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+<div class="panel" style="max-width:720px">
+  <h2 style="margin-top:0">Đăng ký máy</h2>
+  {% if devices|length >= max_devices %}
+  <p class="muted">Đã đủ {{ max_devices }} máy. Muốn đăng ký máy khác thì gỡ một máy bên dưới.</p>
+  {% else %}
+  <form method="post" action="/devices">
+    <label>Tên máy</label>
+    <input type="text" name="name" value="{{ form_name or '' }}" maxlength="60" placeholder="ví dụ: Máy Etere phòng phát sóng" required>
+    <label>Mã máy</label>
+    <textarea name="code" rows="2" class="mono" placeholder="DKPS1-…" required>{{ form_code or '' }}</textarea>
+    <p class="muted">Trên máy của đối tác: mở app đối tác, bấm <b>Sao chép mã máy</b>, rồi gửi mã cho bạn (mã này không phải mật khẩu).</p>
+    <p><button type="submit">Đăng ký máy</button></p>
+  </form>
+  {% endif %}
+</div>
+<div class="table-wrap"><table>
+  <thead><tr><th>Tên máy</th><th>Ký hiệu</th><th>Đăng ký bởi</th><th>Lúc đăng ký</th><th>Dùng gần nhất</th><th>IP gần nhất</th><th></th></tr></thead>
+  <tbody>
+  {% for d in devices %}
+  <tr>
+    <td>{{ d.name }}</td><td class="mono">{{ d.id }}</td><td>{{ d.registered_by }}</td><td>{{ d.registered_at|dt }}</td>
+    <td>{{ d.last_seen_at|dt or '—' }}</td><td>{{ d.last_ip or '—' }}</td>
+    <td><form method="post" action="/devices/{{ d.id }}/delete" data-name="{{ d.name }}" onsubmit="return confirm('Gỡ máy ' + this.dataset.name + '? App trên máy đó sẽ không đọc / ghi được nữa.')"><button class="danger" type="submit">Gỡ</button></form></td>
+  </tr>
+  {% else %}<tr><td colspan="7" class="muted">Chưa có máy nào, app đối tác chưa đọc được phiếu.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}

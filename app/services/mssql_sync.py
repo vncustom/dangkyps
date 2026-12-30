@@ -46,14 +46,17 @@ TABLES = {
         "file_id": _INT, "reviewer_kind": _KEY.format(30),
         **_cols("reviewer result comment reviewed_at", _TEXT)}),
     "tickets": (("so_phieu",), {
-        "so_phieu": _INT, "file_id": _INT,
+        "so_phieu": _INT, "file_id": _INT, "assetform_status": _INT,
         **_cols("assetform_id kenh ten_chuong_trinh ngay_phat_song the_loai nguon_cung_cap ghi_chu"
                 " created_by created_at", _TEXT)}),
+    "partner_devices": (("id",), {
+        "id": _KEY.format(16),
+        **_cols("name public_key registered_by registered_at last_seen_at last_ip", _TEXT)}),
     "settings": (("key",), {"key": _KEY.format(100), "value": _TEXT}),
 }
 _SEQUENCES = ("files", "tickets")   # bo dem AUTOINCREMENT can giu khi chuyen may
 # Cot them sau: dong cu tren SQL Server con NULL, khi nap ve thay bang gia tri nay (SQLite khai bao NOT NULL)
-_PULL_DEFAULTS = {("files", "video_format"): "'4K'"}
+_PULL_DEFAULTS = {("files", "video_format"): "'4K'", ("tickets", "assetform_status"): "0"}
 
 _lock = threading.Lock()
 _stop = threading.Event()

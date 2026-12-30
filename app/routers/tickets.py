@@ -20,10 +20,14 @@ FROM tickets t LEFT JOIN files f ON f.file_id = t.file_id
 """
 
 
-def _validate(assetform_id: str, kenh: str, ten: str, ngay: str, the_loai: str, nguon: str) -> list[str]:
+REQUEST_ETERE = "request_etere"   # gia tri nut "Cap ID Etere"
+
+
+def _validate(kenh: str, ten: str, ngay: str, the_loai: str, nguon: str, action: str = "") -> list[str]:
+    """AssetForm ID khong bat buoc: co the de trong roi bam "Cap ID Etere" cho doi tac cap."""
     errors = []
-    if not assetform_id.strip():
-        errors.append("Chưa nhập AssetForm ID")
+    if action == REQUEST_ETERE and not (ten.strip() and the_loai in config.THE_LOAI):
+        errors.append("Nhập Tên chương trình và Thể loại trước khi bấm Cấp ID Etere")
     if kenh not in config.KENH_SONG:
         errors.append("Kênh sóng không hợp lệ")
     if not ten.strip():
@@ -50,7 +54,7 @@ def _get_ticket(conn: sqlite3.Connection, so_phieu: int) -> dict:
     return dict(row)
 
 
-def _set_proxy_prefix(conn: sqlite3.Connection, file_id: int, assetform_id: str | None) -> None:
+def set_proxy_prefix(conn: sqlite3.Connection, file_id: int, assetform_id: str | None) -> None:
     """Doi ten file proxy tren storage theo AssetForm ID cua phieu (None = tra ve ten goc)."""
     try:
         proxy.set_prefix(conn, file_id, assetform_id)
@@ -81,19 +85,22 @@ def ticket_new(request: Request, user: dict = Depends(thu_ky)):
 def ticket_create(request: Request, assetform_id: str = Form(""), kenh: str = Form(""),
                   ten_chuong_trinh: str = Form(""), ngay_phat_song: str = Form(""),
                   the_loai: str = Form(""), nguon_cung_cap: str = Form(""), ghi_chu: str = Form(""),
+                  action: str = Form(""),
                   user: dict = Depends(thu_ky), conn: sqlite3.Connection = Depends(get_db)):
-    errors = _validate(assetform_id, kenh, ten_chuong_trinh, ngay_phat_song, the_loai, nguon_cung_cap)
+    errors = _validate(kenh, ten_chuong_trinh, ngay_phat_song, the_loai, nguon_cung_cap, action)
     if errors:
         t = dict(assetform_id=assetform_id, kenh=kenh, ten_chuong_trinh=ten_chuong_trinh,
                  ngay_phat_song=ngay_phat_song, the_loai=the_loai, nguon_cung_cap=nguon_cung_cap,
                  ghi_chu=ghi_chu)
         return render(request, "ticket_form.html", user, status_code=400, t=t,
                       today=date.today().isoformat(), errors=errors, **_form_ctx())
+    new_id = assetform_id.strip()
     cur = conn.execute(
         "INSERT INTO tickets(assetform_id, kenh, ten_chuong_trinh, ngay_phat_song, the_loai,"
-        " nguon_cung_cap, ghi_chu, created_by, created_at) VALUES (?,?,?,?,?,?,?,?,?)",
-        (assetform_id.strip(), kenh, ten_chuong_trinh.strip(), ngay_phat_song, the_loai,
-         nguon_cung_cap, ghi_chu.strip(), user["username"], now_str()))
+        " nguon_cung_cap, ghi_chu, created_by, created_at, assetform_status) VALUES (?,?,?,?,?,?,?,?,?,?)",
+        (new_id, kenh, ten_chuong_trinh.strip(), ngay_phat_song, the_loai,
+         nguon_cung_cap, ghi_chu.strip(), user["username"], now_str(),
+         int(action == REQUEST_ETERE and not new_id)))
     return RedirectResponse(f"/tickets/{cur.lastrowid}", status_code=303)
 
 
@@ -114,22 +121,30 @@ def ticket_detail(so_phieu: int, request: Request, user: dict = Depends(thu_ky),
 def ticket_edit(so_phieu: int, request: Request, assetform_id: str = Form(""), kenh: str = Form(""),
                 ten_chuong_trinh: str = Form(""), ngay_phat_song: str = Form(""),
                 the_loai: str = Form(""), nguon_cung_cap: str = Form(""), ghi_chu: str = Form(""),
+                action: str = Form(""), assetform_id_loaded: str = Form(""),
                 user: dict = Depends(thu_ky), conn: sqlite3.Connection = Depends(get_db)):
     t = _get_ticket(conn, so_phieu)
-    errors = _validate(assetform_id, kenh, ten_chuong_trinh, ngay_phat_song, the_loai, nguon_cung_cap)
+    # thu ky khong sua o AssetForm ID thi giu gia tri trong CSDL: doi tac co the vua cap ID sau khi mo trang
+    # (FastAPI doi chuoi rong thanh gia tri mac dinh, nen "luc mo trang chua co ID" = "")
+    untouched = assetform_id.strip() == assetform_id_loaded.strip()
+    new_id = t["assetform_id"] if untouched else assetform_id.strip()
+    errors = _validate(kenh, ten_chuong_trinh, ngay_phat_song, the_loai, nguon_cung_cap, action)
     if errors:
-        t.update(assetform_id=assetform_id, kenh=kenh, ten_chuong_trinh=ten_chuong_trinh,
+        loaded_id = t["assetform_id"]
+        t.update(assetform_id=new_id, kenh=kenh, ten_chuong_trinh=ten_chuong_trinh,
                  ngay_phat_song=ngay_phat_song, the_loai=the_loai, nguon_cung_cap=nguon_cung_cap,
                  ghi_chu=ghi_chu)
         return render(request, "ticket_form.html", user, status_code=400, t=t, errors=errors,
-                      approved=[], file=domain.get_file(conn, t["file_id"]) if t["file_id"] else None,
+                      loaded_id=loaded_id, approved=[], file=domain.get_file(conn, t["file_id"]) if t["file_id"] else None,
                       today=date.today().isoformat(), **_form_ctx())
-    if t["file_id"] and assetform_id.strip() != t["assetform_id"]:
-        _set_proxy_prefix(conn, t["file_id"], assetform_id.strip())
+    if t["file_id"] and new_id != t["assetform_id"]:
+        set_proxy_prefix(conn, t["file_id"], new_id)
+    # da co ID thi khong con cho cap; bam nut khi chua co ID thi chuyen sang cho cap
+    status = 0 if new_id else int(action == REQUEST_ETERE or bool(t["assetform_status"]))
     conn.execute(
-        "UPDATE tickets SET assetform_id=?, kenh=?, ten_chuong_trinh=?, ngay_phat_song=?,"
+        "UPDATE tickets SET assetform_id=?, assetform_status=?, kenh=?, ten_chuong_trinh=?, ngay_phat_song=?,"
         " the_loai=?, nguon_cung_cap=?, ghi_chu=? WHERE so_phieu=?",
-        (assetform_id.strip(), kenh, ten_chuong_trinh.strip(), ngay_phat_song, the_loai,
+        (new_id, status, kenh, ten_chuong_trinh.strip(), ngay_phat_song, the_loai,
          nguon_cung_cap, ghi_chu.strip(), so_phieu))
     return RedirectResponse(f"/tickets/{so_phieu}", status_code=303)
 
@@ -147,7 +162,7 @@ def ticket_attach(so_phieu: int, file_id: int = Form(...), user: dict = Depends(
         raise HTTPException(400, "File chưa được kiểm duyệt Đạt")
     if f["so_phieu"]:
         raise HTTPException(400, f"File đã gắn vào phiếu {f['so_phieu']}")
-    _set_proxy_prefix(conn, file_id, t["assetform_id"])
+    set_proxy_prefix(conn, file_id, t["assetform_id"])
     conn.execute("UPDATE tickets SET file_id = ? WHERE so_phieu = ?", (file_id, so_phieu))
     return RedirectResponse(f"/tickets/{so_phieu}", status_code=303)
 
@@ -157,6 +172,6 @@ def ticket_detach(so_phieu: int, user: dict = Depends(thu_ky),
                   conn: sqlite3.Connection = Depends(get_db)):
     t = _get_ticket(conn, so_phieu)
     if t["file_id"]:
-        _set_proxy_prefix(conn, t["file_id"], None)
+        set_proxy_prefix(conn, t["file_id"], None)
     conn.execute("UPDATE tickets SET file_id = NULL WHERE so_phieu = ?", (so_phieu,))
     return RedirectResponse(f"/tickets/{so_phieu}", status_code=303)

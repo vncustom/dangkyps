@@ -252,6 +252,13 @@ Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); 
 
 Đổi cấu hình ở trang Storage chỉ áp dụng cho file upload **sau đó**. File đã upload vẫn nằm ở storage cũ nhưng app sẽ đọc theo cấu hình mới → phải **chép file sang storage mới giữ nguyên đường dẫn** trước khi đổi, nếu không các file cũ không xem được.
 
+### 7.8 Máy đối tác (cấp AssetForm ID)
+
+- Đăng ký / gỡ máy ở trang **Máy đối tác** (MOD hoặc admin), tối đa 3 máy. Gửi cho đối tác thư mục `partner` và hai file `docs\doi-tac-api.md`, `docs\doi-tac-du-lieu.md`.
+- Đối tác đặt `DKPS_URL` = địa chỉ app, ví dụ `http://<IP server>:8004`. Đồng hồ máy đối tác và server không được lệch quá 5 phút.
+- Log ghi lại máy nào đã ghi phiếu nào (dòng `Doi tac [...] ghi phieu ...`).
+- Xác thực chữ ký dùng thư viện mã hóa có sẵn của Windows, nên app phải chạy trên Windows.
+
 ## 8. Cập nhật phiên bản mới
 
 1. Chọn lúc không có ai upload. Dừng app (`schtasks /end /tn DangKyPhatSong`).

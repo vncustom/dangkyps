@@ -363,7 +363,7 @@ def test_review_permissions_and_rules(login, sample_videos):
 
 def test_ticket_validation_and_autoincrement(login):
     sec = login("sec1")
-    assert new_ticket(sec, assetform_id="").status_code == 400
+    assert new_ticket(sec, ten_chuong_trinh="").status_code == 400
     assert new_ticket(sec, kenh="HTV5").status_code == 400
     assert new_ticket(sec, the_loai="XX").status_code == 400
     assert new_ticket(sec, nguon_cung_cap="Khac").status_code == 400

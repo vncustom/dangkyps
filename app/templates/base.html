@@ -16,6 +16,7 @@
     {% if has_role(user, 'ky_thuat') %}<a href="/files" class="{{ 'active' if p.startswith('/files') }}">1. Upload file</a>{% endif %}
     {% if has_role(user, 'ban_phu_trach', 'bien_tap_vien') %}<a href="/review" class="{{ 'active' if p.startswith('/review') }}">2. Kiểm duyệt</a>{% endif %}
     {% if has_role(user, 'thu_ky') %}<a href="/tickets" class="{{ 'active' if p.startswith('/tickets') or p.startswith('/print') }}">3-4. Phiếu phát sóng</a>{% endif %}
+    {% if has_role(user, 'mod') %}<a href="/devices" class="{{ 'active' if p.startswith('/devices') }}">Máy đối tác</a>{% endif %}
     {% if 'admin' in user.roles %}<a href="/admin/users" class="{{ 'active' if p.startswith('/admin/users') }}">Người dùng</a><a href="/admin/settings" class="{{ 'active' if p.startswith('/admin/settings') }}">Storage</a>{% endif %}
   </nav>
   <div class="who"><b>{{ user.display_name }}</b>{% if user.ds_ban %} - {{ user.ds_ban }}{% endif %}<br>

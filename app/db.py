@@ -91,7 +91,19 @@ CREATE TABLE IF NOT EXISTS tickets (
     ghi_chu TEXT NOT NULL DEFAULT '',
     file_id INTEGER REFERENCES files(file_id),
     created_by TEXT NOT NULL,
-    created_at TEXT NOT NULL
+    created_at TEXT NOT NULL,
+    assetform_status INTEGER NOT NULL DEFAULT 0  -- 1 = da bam "Cap ID Etere", dang cho doi tac cap AssetForm ID
+);
+
+-- May cua doi tac duoc goi API. Chi luu khoa cong khai; khoa bi mat nam tren may doi tac.
+CREATE TABLE IF NOT EXISTS partner_devices (
+    id TEXT PRIMARY KEY,                  -- ky hieu may: 16 ky tu hex dau cua SHA-256(khoa cong khai)
+    name TEXT NOT NULL,
+    public_key TEXT NOT NULL,             -- ECDSA P-256, base64url cua X||Y
+    registered_by TEXT NOT NULL,
+    registered_at TEXT NOT NULL,
+    last_seen_at TEXT NOT NULL DEFAULT '',
+    last_ip TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE IF NOT EXISTS settings (
@@ -157,6 +169,7 @@ _MIGRATIONS = [  # (bang, cot, DDL) - bo sung cot cho DB tao tu phien ban cu
     ("uploads", "qc_json", "TEXT NOT NULL DEFAULT ''"),
     ("files", "video_format", "TEXT NOT NULL DEFAULT '4K'"),
     ("uploads", "video_format", "TEXT NOT NULL DEFAULT '4K'"),
+    ("tickets", "assetform_status", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 

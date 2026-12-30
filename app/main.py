@@ -7,7 +7,7 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import config
 from app.db import db_session, init_db
-from app.routers import admin, auth, files, media_stream, review, tickets
+from app.routers import admin, auth, devices, files, media_stream, partner, review, tickets
 from app.routers import print as print_router
 from app.services import mssql_sync, upload
 from app.security import LoginRequired, resolve_sso_user
@@ -46,7 +46,7 @@ init_sso(app, secret_key=config.HTV_SSO_SECRET, sso_server_url=config.HTV_SSO_SE
          verify_slo=config.HTV_SSO_VERIFY_SLO)
 app.mount("/static", NoCacheStaticFiles(directory=str(config.BASE_DIR / "app" / "static")), name="static")
 
-for module in (auth, files, review, tickets, print_router, media_stream, admin):
+for module in (auth, files, review, tickets, print_router, media_stream, devices, partner, admin):
     app.include_router(module.router)
 
 
