@@ -1,9 +1,14 @@
-"""Upload nguyen file mot lan: nhan stream ghi vao file tam, tinh MD5 tren duong di; sau do xu ly nen."""
+"""Upload nguyen file mot lan: nhan stream ghi vao file tam, tinh MD5 tren duong di; sau do xu ly nen.
+
+File tam trong data/tmp: <upload_id>.part khi dang nhan, file_<file_id>.part tu luc co File ID den khi
+xu ly xong (xu ly loi thi giu lai de "Xu ly lai").
+"""
 import hashlib
+import logging
 import re
 import sqlite3
 import threading
-import traceback
+import time
 import unicodedata
 import uuid
 from pathlib import Path
@@ -12,13 +17,22 @@ from starlette.concurrency import run_in_threadpool
 
 from app import config
 from app.db import db_session, get_settings, now_str
-from app.services import media
+from app.services import domain, media
 from app.services import proxy as proxy_svc
 from app.services.storage import get_storage
 
 _md5_states: dict[str, tuple["hashlib._Hash", int]] = {}   # upload_id -> (md5 cua file da nhan, so byte)
 RECV_BUFFER = 4 * 1024 * 1024
 _lock = threading.Lock()
+_path_lock = threading.Lock()   # chon ten file tren storage + ghi vao CSDL phai tuan tu
+_active: set[int] = set()        # File ID dang duoc tien trinh nay xu ly
+log = logging.getLogger("uvicorn.error")
+
+ORPHAN_KEEP_SECONDS = 24 * 3600   # file tam khong con ai dung: tu xoa sau 1 ngay
+INTERRUPTED = "App khởi động lại khi đang xử lý. Bấm Xử lý lại."
+_TMP_UPLOAD = re.compile(r"([0-9a-f]{32})\.part")
+_TMP_FILE = re.compile(r"file_(\d+)\.part")
+_TMP_WORK = re.compile(r"(\d+)_(?:thumb\.jpg|proxy\.mp4)")
 
 
 def safe_name(name: str) -> str:
@@ -46,6 +60,24 @@ def storage_path(unit: str, video_format: str, file_name: str, file_id: int, sto
 
 def tmp_path(upload_id: str) -> Path:
     return config.TMP_DIR / f"{upload_id}.part"
+
+
+def file_tmp(file_id: int) -> Path:
+    return config.TMP_DIR / f"file_{file_id}.part"
+
+
+def active_ids() -> set[int]:
+    with _lock:
+        return set(_active)
+
+
+def claim(file_id: int) -> bool:
+    """Danh dau file dang xu ly. False = da co luong khac xu ly (bam hai lan)."""
+    with _lock:
+        if file_id in _active:
+            return False
+        _active.add(file_id)
+        return True
 
 
 class Md5Mismatch(Exception):
@@ -180,53 +212,146 @@ def finish_upload(conn: sqlite3.Connection, upload_id: str, username: str) -> di
     conn.execute("DELETE FROM uploads WHERE upload_id = ?", (upload_id,))
     conn.execute("INSERT INTO reviews(file_id, reviewer_kind) VALUES (?, 'ban_phu_trach')", (file_id,))
     conn.execute("INSERT INTO reviews(file_id, reviewer_kind) VALUES (?, 'bien_tap_vien')", (file_id,))
+    path = path.replace(file_tmp(file_id))
+    claim(file_id)
     return {"file_id": file_id, "md5": md5, "duplicate_of": duplicate["file_id"] if duplicate else None,
             "_tmp": str(path), "_name": row["file_name"]}
 
 
-def start_processing(file_id: int, tmp_file: str, file_name: str) -> None:
-    threading.Thread(target=process_file, args=(file_id, Path(tmp_file), file_name), daemon=True).start()
+def start_processing(file_id: int, tmp_file: str, file_name: str, verify: bool = False) -> None:
+    threading.Thread(target=process_file, args=(file_id, Path(tmp_file), file_name, verify), daemon=True).start()
 
 
-def _set_status(file_id: int, status: str, msg: str = "", **cols) -> None:
-    sets = ["status = ?", "status_msg = ?"] + [f"{k} = ?" for k in cols]
+def _update(file_id: int, **cols) -> None:
     with db_session() as conn:
-        conn.execute(f"UPDATE files SET {', '.join(sets)} WHERE file_id = ?",
-                     (status, msg, *cols.values(), file_id))
+        conn.execute(f"UPDATE files SET {', '.join(f'{k} = ?' for k in cols)} WHERE file_id = ?",
+                     (*cols.values(), file_id))
 
 
-def process_file(file_id: int, tmp_file: Path, file_name: str) -> None:
-    """Thumbnail (thumbs/) -> proxy (proxy/, neu bat) -> day file goc len folder don vi -> xoa file tam."""
+def _file_md5(path: Path) -> str:
+    h = hashlib.md5()
+    with open(path, "rb") as f:
+        while data := f.read(8 * 1024 * 1024):
+            h.update(data)
+    return h.hexdigest().upper()
+
+
+def process_file(file_id: int, tmp_file: Path, file_name: str, verify: bool = False) -> None:
+    """Thumbnail (thumbs/) -> proxy (proxy/, neu bat) -> day file goc len folder don vi -> xoa file tam.
+
+    Duong dan tren storage duoc ghi vao CSDL ngay khi co, nen lan xu ly lai ghi de dung cho cu va
+    nut Xoa don duoc phan do dang. verify=True (xu ly lai): kiem tra MD5 cua ban tam truoc.
+    """
+    claim(file_id)
     tmp_thumb = config.TMP_DIR / f"{file_id}_thumb.jpg"
     tmp_proxy = config.TMP_DIR / f"{file_id}{proxy_svc.SUFFIX}"
     try:
         with db_session() as conn:
             settings = get_settings(conn)
-            row = conn.execute("SELECT unit, video_format FROM files WHERE file_id = ?", (file_id,)).fetchone()
+            row = dict(conn.execute("SELECT * FROM files WHERE file_id = ?", (file_id,)).fetchone())
+            old_proxy = row["proxy_path"] if row["proxy_path"] and not domain.path_shared(
+                conn, row["proxy_path"], file_id) else ""
+        if verify and _file_md5(tmp_file) != row["md5"]:
+            raise RuntimeError("Bản tạm trên server không khớp MD5. Hãy Xóa file rồi Upload lại.")
         unit, video_format = row["unit"], row["video_format"]
         storage = get_storage(settings)
-        cols = {}
         try:
             media.make_thumbnail(tmp_file, tmp_thumb)
             thumb_remote = f"{config.THUMB_FOLDER}/{file_id}.jpg"
             storage.put(tmp_thumb, thumb_remote)
-            cols["thumb_path"] = thumb_remote
+            _update(file_id, thumb_path=thumb_remote)
         except Exception:
-            traceback.print_exc()   # thieu thumbnail khong chan viec xu ly file
+            log.exception("File %s: khong tao duoc thumbnail", file_id)   # khong chan viec xu ly file
         # trinh duyet khong phat duoc MXF nen file HD luon phai co proxy de kiem duyet
         if settings.get("create_proxy") == "1" or video_format == "HD":
             media.make_proxy(tmp_file, tmp_proxy)
-            stored = proxy_svc.store_new(storage, tmp_proxy, file_name, file_id)
-            cols.update(proxy_path=stored["path"], proxy_base=stored["base"], proxy_size=stored["size"])
+            if old_proxy:
+                storage.put(tmp_proxy, old_proxy)
+                _update(file_id, proxy_size=tmp_proxy.stat().st_size)
+            else:
+                stored = proxy_svc.store_new(storage, tmp_proxy, file_name, file_id)
+                _update(file_id, proxy_path=stored["path"], proxy_base=stored["base"], proxy_size=stored["size"])
         for name in config.VIDEO_FORMATS:   # moi don vi luon co du hai folder con HD va 4K
             storage.makedirs(f"{folder_name(unit)}/{name}")
-        remote = storage_path(unit, video_format, file_name, file_id, storage)
+        with _path_lock:
+            with db_session() as conn:
+                remote = row["storage_path"]
+                if not remote or domain.path_shared(conn, remote, file_id):
+                    remote = storage_path(unit, video_format, file_name, file_id, storage)
+                    if domain.path_shared(conn, remote, file_id):   # file khac da nhan ten nay nhung chua day xong
+                        stem, dot, ext = remote.rpartition(".")
+                        remote = f"{stem}_{file_id}{dot}{ext}"
+            _update(file_id, storage_path=remote)
         storage.put(tmp_file, remote)
-        _set_status(file_id, "ready", "", storage_path=remote, **cols)
+        _update(file_id, status="ready", status_msg="")
         tmp_file.unlink(missing_ok=True)
     except Exception as exc:  # giu file tam de co the xu ly lai
-        traceback.print_exc()
-        _set_status(file_id, "error", str(exc)[:500])
+        log.exception("File %s: loi xu ly", file_id)
+        _update(file_id, status="error", status_msg=str(exc)[:500])
     finally:
         tmp_thumb.unlink(missing_ok=True)
         tmp_proxy.unlink(missing_ok=True)
+        with _lock:
+            _active.discard(file_id)
+
+
+# ---- file bi gian doan va file tam --------------------------------------------
+
+def recover_interrupted() -> int:
+    """Luc khoi dong: file "dang xu ly" ma may nay con giu ban tam la bi dut giua chung -> chuyen sang loi.
+
+    Khong dung den file khong co ban tam o day (co the may khac dung chung database dang xu ly).
+    """
+    with db_session() as conn:
+        ids = [r[0] for r in conn.execute("SELECT file_id FROM files WHERE status = 'processing'")
+               if file_tmp(r[0]).exists()]
+        conn.executemany("UPDATE files SET status = 'error', status_msg = ? WHERE file_id = ?",
+                         [(INTERRUPTED, i) for i in ids])
+    return len(ids)
+
+
+def scan_tmp(conn: sqlite3.Connection) -> list[dict]:
+    """File tam tren server. state: busy (dang dung) | failed (ban tam cua file loi) | orphan (khong con dung)."""
+    uploads = {r[0] for r in conn.execute("SELECT upload_id FROM uploads")}
+    statuses = {r[0]: r[1] for r in conn.execute("SELECT file_id, status FROM files")}
+    active = active_ids()
+    out = []
+    for path in sorted(config.TMP_DIR.glob("*")):
+        file_id = None
+        if m := _TMP_UPLOAD.fullmatch(path.name):
+            state = "busy" if m[1] in uploads else "orphan"
+        elif m := _TMP_FILE.fullmatch(path.name):
+            file_id = int(m[1])
+            state = ("busy" if file_id in active else
+                     "failed" if statuses.get(file_id) in ("error", "processing") else "orphan")
+        elif m := _TMP_WORK.fullmatch(path.name):
+            file_id = int(m[1])
+            state = "busy" if file_id in active else "orphan"
+        else:
+            continue   # file la: khong dung den
+        try:
+            st = path.stat()
+        except OSError:
+            continue
+        out.append({"path": path, "name": path.name, "size": st.st_size, "mtime": st.st_mtime,
+                    "state": state, "file_id": file_id})
+    return out
+
+
+def purge_tmp(conn: sqlite3.Connection, orphan_age: float, failed_age: float | None) -> tuple[int, int]:
+    """Xoa file tam cu hon han dinh (giay). failed_age=None: giu ban tam cua file loi. Tra ve (so file, byte)."""
+    limits = {"orphan": orphan_age, "failed": failed_age}
+    count = size = 0
+    for t in scan_tmp(conn):
+        limit = limits.get(t["state"])
+        if limit is None or time.time() - t["mtime"] < limit:
+            continue
+        try:
+            t["path"].unlink()
+        except OSError as exc:
+            log.warning("Don file tam: khong xoa duoc %s: %s", t["name"], exc)
+            continue
+        count, size = count + 1, size + t["size"]
+    if count:
+        log.info("Don file tam: xoa %s file (%.2f GB)", count, size / 1024 ** 3)
+    return count, size

@@ -58,6 +58,8 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 | `USERS_CSV`, `DB_PATH`, `FFMPEG_DIR` | xem `.env.example` | Đường dẫn file CSV user, SQLite, ffmpeg |
 | `STORAGE_TYPE`, `FTP_*` | `ftp`, `127.0.0.1:2121` | Giá trị khởi tạo của cấu hình storage (sửa sau ở trang **Storage**) |
 | `CREATE_PROXY` | `1` | `1` = tạo bản proxy H.264 720p khi upload (player duyệt xem bản này); `0` = xem trực tiếp file gốc |
+| `LOG_MAX_MB`, `LOG_BACKUPS` | `10`, `5` | Giới hạn `logs\app.log` khi chạy tự động: dung lượng mỗi file và số file cũ giữ lại |
+| `TMP_KEEP_DAYS` | `7` | Số ngày giữ bản tạm của file xử lý lỗi để còn **Xử lý lại** (file tạm không còn dùng tự xóa sau 1 ngày) |
 | `TICKET_START`, `FILE_ID_START` | `1` | Số phiếu / File ID bắt đầu (chỉ áp dụng khi bảng còn trống) |
 | `MSSQL_*` | trống | Đồng bộ SQL Server, xem [docs/sql server.md](docs/sql%20server.md) |
 | `HTV_SSO_*` | trống | Đăng nhập SSO HTV, xem `.env.example` |
@@ -68,16 +70,17 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 |---|---|
 | [`docs/van hanh.md`](docs/van%20hanh.md) | Cài đặt server, **đưa vào production sau giai đoạn test** (mục 4), backup, cập nhật, sự cố |
 | [`docs/chuyen server 10.1.1.211.md`](docs/chuyen%20server%2010.1.1.211.md) | Chuyển từ máy test sang server chính thức, sửa `.env` |
+| [`docs/quy trinh test va trien khai.md`](docs/quy%20trinh%20test%20va%20trien%20khai.md) | Sửa code trên máy test rồi đưa lên server thật một cách an toàn |
 | [`docs/sql server.md`](docs/sql%20server.md) | Đồng bộ SQL Server |
 | [`docs/doi-tac-api.md`](docs/doi-tac-api.md), [`docs/doi-tac-du-lieu.md`](docs/doi-tac-du-lieu.md) | Gửi cho đối tác: cách gọi API, trường đọc / ghi |
 
 ## Phân quyền
 
 - **Admin**: các tài khoản trong `ADMIN_USERS` (mặc định `admin` và `adminxe`) — được cấp quyền admin **mỗi lần app khởi động** nếu user có trong CSV/DB.
-  Admin thấy tất cả, gán vai trò ở trang **Người dùng**, đặt lại mật khẩu, cấu hình **Storage**.
+  Admin thấy tất cả, gán vai trò ở trang **Người dùng**, đặt lại mật khẩu, cấu hình **Storage**, tìm / xóa video cũ và bật tự dọn ở trang **Dọn video** ([hướng dẫn](docs/van%20hanh.md), mục 7.9).
   Vì cấp lại khi khởi động nên bỏ tick admin của các tài khoản này trên giao diện chỉ có tác dụng đến lần restart sau; muốn bỏ hẳn thì sửa `ADMIN_USERS`.
 - **Vai trò chức năng gán trong app** (trang Người dùng): `mod` (MOD), `ky_thuat` (upload), `bien_tap_vien` (duyệt), `thu_ky` (phiếu + in).
-- **MOD** hỗ trợ admin: có quyền của Ban phụ trách (mọi đơn vị), Kỹ thuật, Biên tập viên, Thư ký và đăng ký **Máy đối tác**, nhưng **không** vào được trang Người dùng và Storage.
+- **MOD** hỗ trợ admin: có quyền của Ban phụ trách (mọi đơn vị), Kỹ thuật, Biên tập viên, Thư ký và đăng ký **Máy đối tác**, nhưng **không** vào được trang Người dùng, Storage và Dọn video.
 - **Ban phụ trách** suy ra từ cột `ds_vai_tro` của CSV (`truong_ban`, `pho_ban`, `truong_phong`, `pho_phong`); chỉ duyệt file thuộc đơn vị của mình (`ds_ban` được quy đổi sang tên đơn vị chính thức qua `DS_BAN_TO_UNIT` trong `app/config.py`).
 - File được lập phiếu khi **cả** Ban phụ trách và Biên tập viên đánh giá Đạt; mỗi file chỉ gắn vào một phiếu.
 

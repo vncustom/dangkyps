@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block title %}Dọn video{% endblock %}
+{% block content %}
+<h1>Quản lý video trên storage</h1>
+{% if msg %}<div class="alert ok">{{ msg }}</div>{% endif %}
+{% if error %}<div class="alert error">{{ error }}</div>{% endif %}
+
+<div class="panel row">
+  <span>Video đang lưu: <b>{{ stored }}</b> file · <b>{{ stored_size|size_gb }}</b></span>
+  <span class="muted">Ổ đĩa server (thư mục data): còn trống {{ disk.free|size_gb }} / {{ disk.total|size_gb }}</span>
+  <span class="muted">{% if log_usage.enabled %}Log app: {{ log_usage.size|size_mb }} (tối đa {{ log_usage.max|size_mb }}, tự xoay vòng){% else %}Log app: chỉ hiện trên cửa sổ (chạy tay){% endif %}</span>
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">Tự động dọn video</h2>
+  <form method="post" action="/admin/videos/auto" id="auto-form">
+    <div class="row">
+      <label class="check"><input type="checkbox" name="enabled" value="1" {{ 'checked' if s.cleanup_enabled == '1' }}> Bật tự dọn</label>
+      <span>Xóa video đã cũ hơn</span>
+      <input type="number" name="days" min="1" max="3650" value="{{ s.cleanup_days }}" style="width:90px" required>
+      <span>ngày</span>
+      <label class="check"><input type="checkbox" name="unreviewed" value="1" {{ 'checked' if s.cleanup_unreviewed == '1' }}> Gồm cả file chưa duyệt xong</label>
+      <button type="submit">Lưu</button>
+    </div>
+  </form>
+  <p class="muted">Số ngày tính từ ngày upload; file đã gắn phiếu thì tính từ ngày phát sóng (lấy mốc muộn hơn).
+    Video của phiếu chưa tới hoặc đang đúng ngày phát sóng không bị xóa. Chạy mỗi ngày một lần.</p>
+  <p>Theo cài đặt đã lưu, hiện có <b>{{ auto_count }}</b> file đủ điều kiện ({{ auto_size|size_gb }}).
+    {% if auto_count %}<a href="/admin/videos?view=auto">Xem danh sách</a>{% endif %}</p>
+  {% if s.cleanup_enabled == '1' %}
+    {% if other_host %}<div class="alert warn">Tự dọn đang bật trên máy <b>{{ other_host }}</b>, máy này không chạy. Bấm Lưu để chuyển sang máy này.</div>
+    {% else %}<p class="muted">Đang bật. Lượt tiếp theo: từ {{ next_run }}.{% if s.cleanup_last_result %} Lượt gần nhất {{ s.cleanup_last_run|dt }}: {{ s.cleanup_last_result }}.{% endif %}</p>{% endif %}
+  {% else %}<p class="muted">Đang tắt.</p>{% endif %}
+</div>
+
+<div class="panel">
+  <h2 style="margin-top:0">File tạm trên server <span class="muted">(data\tmp)</span></h2>
+  {% if temps %}
+  <p><b>{{ temps|length }}</b> file · <b>{{ temps|sum(attribute='size')|size_gb }}</b></p>
+  <div class="table-wrap" style="max-height:240px"><table>
+    <thead><tr><th>Tên file tạm</th><th>File ID</th><th>Dung lượng</th><th>Ngày tạo</th><th>Tình trạng</th></tr></thead>
+    <tbody>
+    {% for t in temps %}
+    <tr><td class="mono">{{ t.name }}</td><td>{{ t.file_id or '' }}</td><td>{{ t.size|size_mb }}</td><td>{{ t.at }}</td>
+      <td>{% if t.state == 'busy' %}<span class="badge processing">Đang dùng</span>
+          {% elif t.state == 'failed' %}<span class="badge error">Bản tạm của file lỗi</span> <span class="muted">tự xóa từ {{ t.expires }}</span>
+          {% else %}<span class="badge chua">Không còn dùng</span> <span class="muted">tự xóa từ {{ t.expires }}</span>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <form method="post" action="/admin/videos/tmp" class="row" style="margin-top:12px" onsubmit="return confirm(this.failed.checked ? 'Xóa file tạm, gồm cả bản tạm của file lỗi? Các file lỗi đó sẽ phải Upload lại.' : 'Xóa các file tạm không còn dùng?')">
+    <button type="submit" class="danger">Xóa ngay file tạm không còn dùng</button>
+    <label class="check"><input type="checkbox" name="failed" value="1"> Gồm cả bản tạm của file lỗi (sau đó không Xử lý lại được)</label>
+  </form>
+  {% else %}<p class="muted">Không có file tạm nào.</p>{% endif %}
+  <p class="muted">Tự dọn kể cả khi tự dọn video đang tắt: file không còn dùng sau 1 ngày, bản tạm của file lỗi sau {{ keep_days }} ngày.
+    File lỗi hoặc bị kẹt: bấm <b>Xử lý lại</b> hoặc <b>Xóa</b> ở trang <a href="/files">Upload</a>.</p>
+</div>
+
+<h2>Tìm và xóa video</h2>
+<form method="get" action="/admin/videos" class="panel">
+  <div class="grid cols-4">
+    <div><label>Upload từ ngày</label><input type="date" name="date_from" value="{{ f_.date_from }}"></div>
+    <div><label>Upload đến ngày</label><input type="date" name="date_to" value="{{ f_.date_to }}"></div>
+    <div><label>Cũ hơn (ngày)</label><input type="number" name="older" min="0" value="{{ f_.older }}"></div>
+    <div><label>Kết quả duyệt</label><select name="review"><option value="">Tất cả</option>
+      {% for v in ['chua', 'dat', 'khong_dat'] %}<option value="{{ v }}" {{ 'selected' if f_.review == v }}>{{ STATE_LABELS[v] }}</option>{% endfor %}</select></div>
+    <div><label>Phiếu</label><select name="ticket"><option value="">Tất cả</option>
+      <option value="none" {{ 'selected' if f_.ticket == 'none' }}>Chưa gắn phiếu</option>
+      <option value="has" {{ 'selected' if f_.ticket == 'has' }}>Đã gắn phiếu</option></select></div>
+    <div><label>Loại</label><select name="video_format"><option value="">Tất cả</option>
+      {% for v in formats %}<option {{ 'selected' if f_.video_format == v }}>{{ v }}</option>{% endfor %}</select></div>
+    <div><label>Đơn vị</label><select name="unit"><option value="">Tất cả</option>
+      {% for u in units %}<option {{ 'selected' if f_.unit == u }}>{{ u }}</option>{% endfor %}</select></div>
+    <div><label>Video</label><select name="state">
+      <option value="present" {{ 'selected' if state == 'present' }}>Còn trên storage</option>
+      <option value="deleted" {{ 'selected' if state == 'deleted' }}>Đã xóa</option>
+      <option value="all" {{ 'selected' if state == 'all' }}>Tất cả</option></select></div>
+    <div class="span-2"><label>Tên file hoặc File ID</label><input type="text" name="q" value="{{ f_.q }}"></div>
+  </div>
+  <p class="row"><button type="submit">Tìm</button><a class="btn secondary" href="/admin/videos">Bỏ lọc</a></p>
+</form>
+
+<p>{% if view == 'auto' %}<b>Danh sách đủ điều kiện tự dọn:</b> {% endif %}<b>{{ matched }}</b> file · {{ matched_size|size_gb }}{% if matched > files|length %} <span class="muted">(hiện {{ files|length }} file cũ nhất)</span>{% endif %}</p>
+<form method="post" action="/admin/videos/delete" id="delete-form">
+  <input type="hidden" name="back" value="{{ back }}">
+  <div class="table-wrap"><table>
+    <thead><tr><th><input type="checkbox" id="check-all" aria-label="Chọn tất cả"></th><th>File ID</th><th>Thumbnail</th><th>Tên file</th><th>Loại</th><th>Đơn vị</th><th>Ngày upload</th><th>Số ngày</th><th>Dung lượng video</th><th>Duyệt</th><th>Phiếu / phát sóng</th><th>Video</th></tr></thead>
+    <tbody>
+    {% for f in files %}
+    <tr>
+      <td>{% if not f.blocked %}<input type="checkbox" name="file_id" value="{{ f.file_id }}" data-size="{{ f.video_size }}" aria-label="Chọn file {{ f.file_id }}">{% endif %}</td>
+      <td><b>{{ f.file_id }}</b></td>
+      <td>{% if f.thumb_path %}<img class="thumb" src="/media/{{ f.file_id }}/thumb" alt="" loading="lazy">{% else %}<div class="thumb"></div>{% endif %}</td>
+      <td>{{ f.file_name }}</td>
+      <td><span class="badge format">{{ f.video_format }}</span></td>
+      <td>{{ f.unit }}</td>
+      <td>{{ f.uploaded_at|d }}</td>
+      <td>{{ f.age_days if f.age_days >= 0 else '' }}</td>
+      <td>{{ f.video_size|size_mb if f.has_video else '' }}</td>
+      <td><span class="badge {{ f.review_state }}">{{ STATE_LABELS[f.review_state] }}</span></td>
+      <td>{% if f.so_phieu %}Phiếu {{ f.so_phieu }} · {{ f.ngay_phat_song|d }}{% endif %}</td>
+      <td>{% if f.video_deleted_at %}<span class="badge khong_dat">Đã xóa</span><div class="muted">{{ f.video_deleted_by }} · {{ f.video_deleted_at|dt }}</div>
+          {% elif f.blocked %}<span class="badge chua">{{ f.blocked }}</span>{% else %}<span class="badge dat">Còn</span>{% endif %}</td>
+    </tr>
+    {% else %}<tr><td colspan="12" class="muted">Không có file nào khớp.</td></tr>{% endfor %}
+    </tbody>
+  </table></div>
+  <p class="row">
+    <button type="submit" class="danger" id="delete-btn" disabled>Xóa video đã chọn</button>
+    <span class="muted" id="selected-info">Chưa chọn file nào.</span>
+    <label class="check"><input type="checkbox" name="allow_missing" value="1"> File không còn trên storage (đã xóa tay) thì vẫn đánh dấu đã xóa</label>
+  </p>
+  <p class="muted">Chỉ xóa file video (gốc và proxy), <b>không khôi phục được</b>. Thông tin file, thumbnail, kết quả duyệt và phiếu được giữ lại.</p>
+</form>
+
+<script>
+(() => {
+  const form = document.getElementById('delete-form');
+  const boxes = [...form.querySelectorAll('input[name=file_id]')];
+  const picked = () => boxes.filter((b) => b.checked);
+  const text = () => `${picked().length} file · ${(picked().reduce((s, b) => s + Number(b.dataset.size), 0) / 1024 ** 3).toFixed(2)} GB`;
+  const refresh = () => {
+    document.getElementById('delete-btn').disabled = !picked().length;
+    document.getElementById('selected-info').textContent = picked().length ? `Đã chọn ${text()}` : 'Chưa chọn file nào.';
+  };
+  document.getElementById('check-all').addEventListener('change', (e) => { boxes.forEach((b) => { b.checked = e.target.checked; }); refresh(); });
+  boxes.forEach((b) => b.addEventListener('change', refresh));
+  form.addEventListener('submit', (e) => { if (!confirm(`Xóa vĩnh viễn video của ${text()}?`)) e.preventDefault(); });
+  document.getElementById('auto-form').addEventListener('submit', (e) => {
+    const f = e.target;
+    if (f.enabled.checked && !confirm(`Bật tự xóa video cũ hơn ${f.days.value} ngày? Video đã xóa không khôi phục được.`)) e.preventDefault();
+  });
+  refresh();
+})();
+</script>
+{% endblock %}

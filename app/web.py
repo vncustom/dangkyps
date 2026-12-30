@@ -48,7 +48,11 @@ def asset(path: str, *also: str) -> str:
     return f"/static/{path}?v={max(mtimes, default=0)}"
 
 
-templates.env.filters.update(dt=_dt, d=_d, size_mb=_size_mb)
+def _size_gb(size_bytes) -> str:
+    return f"{(size_bytes or 0) / 1024 ** 3:,.2f} GB"
+
+
+templates.env.filters.update(dt=_dt, d=_d, size_mb=_size_mb, size_gb=_size_gb)
 templates.env.globals.update(
     has_role=has_role, STATE_LABELS=STATE_LABELS, ROLE_LABELS=config.ROLE_LABELS, asset=asset,
     password_change_enabled=lambda: config.ALLOW_PASSWORD_CHANGE,

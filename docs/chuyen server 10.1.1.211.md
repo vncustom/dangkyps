@@ -214,4 +214,4 @@ Lý do: hai máy cùng thư mục FTP thì file test **ghi đè thumbnail, proxy
 | `setup.bat` báo lỗi cài thư viện | Server không có internet: làm phần gói `wheels` ở bước 1 rồi chép lại |
 | `check_sqlserver.py` báo `IM002` | Thiếu ODBC Driver 18 |
 | Đăng nhập được nhưng không có vai trò, không có cấu hình FTP | App chưa nối được SQL Server, đang chạy bằng dữ liệu cục bộ. Xem `logs\app.log`, sửa `MSSQL_*`, khởi động lại |
-| Máy khác không vào được web | Xem `logs\app.log`; kiểm tra `schtasks /query /tn DangKyPhatSong` và firewall cổng 8004 |
+| Máy khác không vào được web | Xem `logs\app.log` và `logs\console.log`; kiểm tra `schtasks /query /tn DangKyPhatSong` và firewall cổng 8004 |

@@ -17,7 +17,7 @@
     {% if has_role(user, 'ban_phu_trach', 'bien_tap_vien') %}<a href="/review" class="{{ 'active' if p.startswith('/review') }}">2. Kiểm duyệt</a>{% endif %}
     {% if has_role(user, 'thu_ky') %}<a href="/tickets" class="{{ 'active' if p.startswith('/tickets') or p.startswith('/print') }}">3-4. Phiếu phát sóng</a>{% endif %}
     {% if has_role(user, 'mod') %}<a href="/devices" class="{{ 'active' if p.startswith('/devices') }}">Máy đối tác</a>{% endif %}
-    {% if 'admin' in user.roles %}<a href="/admin/users" class="{{ 'active' if p.startswith('/admin/users') }}">Người dùng</a><a href="/admin/settings" class="{{ 'active' if p.startswith('/admin/settings') }}">Storage</a>{% endif %}
+    {% if 'admin' in user.roles %}<a href="/admin/users" class="{{ 'active' if p.startswith('/admin/users') }}">Người dùng</a><a href="/admin/settings" class="{{ 'active' if p.startswith('/admin/settings') }}">Storage</a><a href="/admin/videos" class="{{ 'active' if p.startswith('/admin/videos') }}">Dọn video</a>{% endif %}
   </nav>
   <div class="who"><b>{{ user.display_name }}</b>{% if user.ds_ban %} - {{ user.ds_ban }}{% endif %}<br>
     {% if password_change_enabled() %}<a href="/password">Đổi mật khẩu</a> · {% endif %}<a href="/logout">Thoát</a></div>

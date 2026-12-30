@@ -30,6 +30,12 @@ DB_PATH = _path("DB_PATH", "data/dkps.db")
 DATA_DIR = DB_PATH.parent
 TMP_DIR = DATA_DIR / "tmp"
 LOCAL_STORAGE_DIR = DATA_DIR / "storage"
+
+# Log ra file co xoay vong (run.bat che do auto dat LOG_FILE=logs\app.log). Rong = chi in ra cua so.
+TMP_KEEP_DAYS = int(os.environ.get("TMP_KEEP_DAYS", "7"))   # giu ban tam cua file xu ly loi de "Xu ly lai"
+LOG_FILE = str(_path("LOG_FILE", "")) if os.environ.get("LOG_FILE") else ""
+LOG_MAX_MB = float(os.environ.get("LOG_MAX_MB", "10"))     # dung luong moi file
+LOG_BACKUPS = int(os.environ.get("LOG_BACKUPS", "5"))     # so file cu giu lai (app.log.1 ... .5)
 # SQL Server (ban chinh, dong bo voi SQLite) - xem docs/sql server.md. De trong MSSQL_SERVER = chi dung SQLite.
 MSSQL_SERVER = os.environ.get("MSSQL_SERVER", "")               # vd 10.1.1.211,1433
 MSSQL_DATABASE = os.environ.get("MSSQL_DATABASE", "DangKyPhatSong")

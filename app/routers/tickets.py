@@ -123,7 +123,7 @@ def ticket_detail(so_phieu: int, request: Request, user: dict = Depends(thu_ky),
     approved = []
     if not t["file_id"]:
         approved = [f for f in domain.list_files(conn, where="f.status = 'ready'")
-                    if f["review_state"] == "dat" and not f["so_phieu"]]
+                    if f["review_state"] == "dat" and not f["so_phieu"] and not f["video_deleted_at"]]
     return render(request, "ticket_form.html", user, t=t, errors=[], approved=approved,
                   file=domain.get_file(conn, t["file_id"]) if t["file_id"] else None,
                   today=date.today().isoformat(), **_form_ctx())
@@ -170,6 +170,8 @@ def ticket_attach(so_phieu: int, file_id: int = Form(...), user: dict = Depends(
     f = domain.get_file(conn, file_id)
     if not f or f["status"] != "ready":
         raise HTTPException(404, "Không tìm thấy file")
+    if f["video_deleted_at"]:
+        raise HTTPException(400, "Video của file này đã bị xóa khỏi storage")
     if f["review_state"] != "dat":
         raise HTTPException(400, "File chưa được kiểm duyệt Đạt")
     if f["so_phieu"]:

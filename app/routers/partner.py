@@ -95,6 +95,7 @@ def _file_dto(f: dict, reviews: list[dict]) -> dict:
         "storagePath": f["storage_path"], "uploadedBy": f["uploaded_by"], "uploadedAt": f["uploaded_at"],
         "techCheckedBy": f["tech_checked_by"], "techCheckedAt": f["tech_checked_at"],
         "status": f["status"], "qcResult": f["qc_result"], "reviewState": f["review_state"],
+        "videoDeletedAt": f["video_deleted_at"],
         "soPhieu": f["so_phieu"], "reviews": reviews,
     }
 

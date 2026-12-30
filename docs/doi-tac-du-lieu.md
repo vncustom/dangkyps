@@ -52,6 +52,7 @@ Ghi ID khác rỗng thì `assetform_status` tự về `false`. Ngoài ra hệ th
 | `qcResult` | `files.qc_result` | kết quả kiểm tra kỹ thuật khi upload |
 | `reviewState` | (tính từ `reviews`) | `dat` khi cả hai bên Đạt; `khong_dat` khi một bên Không đạt; còn lại `chua` |
 | `soPhieu` | `tickets.so_phieu` | phiếu đang dùng file, `null` nếu chưa lên phiếu |
+| `videoDeletedAt` | `files.video_deleted_at` | lúc admin / tự dọn xóa video khỏi storage (khi đó `storagePath` rỗng); rỗng = video còn |
 | `reviews` | `reviews` | các lượt duyệt (mục 2.3) |
 
 ### 2.3 Lượt duyệt (`reviews`)

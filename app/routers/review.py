@@ -33,7 +33,7 @@ def review_list(request: Request, show: str = "pending", user: dict = Depends(re
     files = [f for f in domain.list_files(conn, where="f.status = 'ready'")
              if allowed_kinds(user, f)]
     if show == "pending":
-        files = [f for f in files if any(
+        files = [f for f in files if not f["video_deleted_at"] and any(
             f["bp_result" if k == "ban_phu_trach" else "btv_result"] == "chua"
             for k in allowed_kinds(user, f))]
     elif show == "done":
@@ -57,7 +57,7 @@ def review_detail(file_id: int, request: Request, user: dict = Depends(reviewer)
                         " WHERE username = ?", (f["tech_checked_by"],)).fetchone()
     return render(request, "review_detail.html", user, f=f, kinds=kinds, reviews=reviews,
                   kind_labels=KIND_LABELS, tech_name=tech["n"] if tech else f["tech_checked_by"],
-                  locked=bool(f["so_phieu"]))
+                  locked=bool(f["so_phieu"] or f["video_deleted_at"]))
 
 
 @router.post("/review/{file_id}")
@@ -67,6 +67,8 @@ def review_submit(file_id: int, kind: str = Form(...), result: str = Form(...),
     f = domain.get_file(conn, file_id)
     if not f or f["status"] != "ready":
         raise HTTPException(404, "Không tìm thấy file")
+    if f["video_deleted_at"]:
+        raise HTTPException(400, "Video đã bị xóa khỏi storage, không thể đổi kết quả duyệt")
     if kind not in allowed_kinds(user, f):
         raise HTTPException(403, "Bạn không có quyền duyệt với vai trò này")
     if result not in ("chua", "dat", "khong_dat"):

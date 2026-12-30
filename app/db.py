@@ -52,7 +52,9 @@ CREATE TABLE IF NOT EXISTS files (
     status_msg TEXT NOT NULL DEFAULT '',
     qc_result TEXT NOT NULL DEFAULT '',   -- PASS | FAIL (ket qua Check file luc upload)
     qc_json TEXT NOT NULL DEFAULT '',     -- bao cao QC chi tiet (JSON)
-    video_format TEXT NOT NULL DEFAULT '4K'  -- HD | 4K (file cu truoc khi co HD deu la 4K)
+    video_format TEXT NOT NULL DEFAULT '4K',  -- HD | 4K (file cu truoc khi co HD deu la 4K)
+    video_deleted_at TEXT NOT NULL DEFAULT '',  -- admin / tu dong don da xoa video khoi storage
+    video_deleted_by TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS idx_files_md5 ON files(md5);
 
@@ -170,6 +172,8 @@ _MIGRATIONS = [  # (bang, cot, DDL) - bo sung cot cho DB tao tu phien ban cu
     ("files", "video_format", "TEXT NOT NULL DEFAULT '4K'"),
     ("uploads", "video_format", "TEXT NOT NULL DEFAULT '4K'"),
     ("tickets", "assetform_status", "INTEGER NOT NULL DEFAULT 0"),
+    ("files", "video_deleted_at", "TEXT NOT NULL DEFAULT ''"),
+    ("files", "video_deleted_by", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 

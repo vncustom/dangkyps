@@ -28,7 +28,7 @@
 </div>
 
 <h2>Danh sách file</h2>
-{% if files|selectattr('status', 'equalto', 'processing')|list %}<div class="alert warn">Có file đang xử lý (thumbnail, proxy, đẩy lên storage). Trang tự làm mới sau vài giây.</div><script>setTimeout(() => location.reload(), 5000);</script>{% endif %}
+{% if files|selectattr('status', 'equalto', 'processing')|selectattr('file_id', 'in', active)|list %}<div class="alert warn">Có file đang xử lý (thumbnail, proxy, đẩy lên storage). Trang tự làm mới sau vài giây.</div><script>setTimeout(() => location.reload(), 5000);</script>{% endif %}
 <div class="table-wrap"><table>
   <thead><tr><th>File ID</th><th>Thumbnail</th><th>Tên file</th><th>Loại</th><th>MD5</th><th>Dung lượng</th><th>Thời lượng</th><th>Video</th><th>QC</th><th>Đơn vị</th><th>Kiểm tra kỹ thuật</th><th>Trạng thái</th><th>Duyệt</th><th>Phiếu</th><th></th></tr></thead>
   <tbody>
@@ -45,10 +45,13 @@
     <td>{% if f.qc_result %}<span class="badge {{ 'dat' if f.qc_result == 'PASS' else 'khong_dat' }}">{{ f.qc_result }}</span>{% endif %}</td>
     <td>{{ f.unit }}</td>
     <td class="muted">{{ f.tech_checked_by }}<br>{{ f.tech_checked_at|dt }}</td>
-    <td><span class="badge {{ f.status }}">{{ {'processing': 'Đang xử lý', 'ready': 'Sẵn sàng', 'error': 'Lỗi'}[f.status] }}</span>{% if f.status_msg %}<div class="muted">{{ f.status_msg }}</div>{% endif %}</td>
+    {% set stuck = f.status == 'processing' and f.file_id not in active %}
+    <td><span class="badge {{ 'error' if stuck else f.status }}">{{ 'Bị kẹt' if stuck else {'processing': 'Đang xử lý', 'ready': 'Sẵn sàng', 'error': 'Lỗi'}[f.status] }}</span>{% if f.status != 'ready' and f.file_id not in active and f.file_id not in can_retry %}<div class="muted note">Không còn bản tạm: xóa rồi Upload lại</div>{% endif %}{% if f.status_msg %}<div class="muted">{{ f.status_msg }}</div>{% endif %}{% if f.video_deleted_at %}<div><span class="badge khong_dat">Đã xóa video</span></div><div class="muted">{{ f.video_deleted_at|dt }}</div>{% endif %}</td>
     <td><span class="badge {{ f.review_state }}">{{ STATE_LABELS[f.review_state] }}</span></td>
     <td>{{ f.so_phieu or '' }}</td>
-    <td>{% if not f.so_phieu and f.status != 'processing' %}
+    <td>{% if f.file_id in can_retry %}
+      <form method="post" action="/files/{{ f.file_id }}/reprocess"><button type="submit">Xử lý lại</button></form>{% endif %}
+      {% if not f.so_phieu and f.file_id not in active %}
       <form method="post" action="/files/{{ f.file_id }}/delete" onsubmit="return confirm('Xóa file {{ f.file_id }}?')"><button class="danger" type="submit">Xóa</button></form>{% endif %}</td>
   </tr>
   {% else %}<tr><td colspan="15" class="muted">Chưa có file nào.</td></tr>{% endfor %}

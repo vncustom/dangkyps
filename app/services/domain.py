@@ -6,7 +6,8 @@ FILE_SELECT = """
 SELECT f.*,
   (SELECT result FROM reviews r WHERE r.file_id = f.file_id AND r.reviewer_kind = 'ban_phu_trach') AS bp_result,
   (SELECT result FROM reviews r WHERE r.file_id = f.file_id AND r.reviewer_kind = 'bien_tap_vien') AS btv_result,
-  (SELECT so_phieu FROM tickets t WHERE t.file_id = f.file_id) AS so_phieu
+  (SELECT so_phieu FROM tickets t WHERE t.file_id = f.file_id) AS so_phieu,
+  (SELECT MAX(ngay_phat_song) FROM tickets t WHERE t.file_id = f.file_id) AS ngay_phat_song
 FROM files f
 """
 
@@ -40,6 +41,12 @@ def list_files(conn: sqlite3.Connection, unit: str | None = None, where: str = "
         clauses.append(where)
     sql = FILE_SELECT + (" WHERE " + " AND ".join(clauses) if clauses else "") + " ORDER BY f.file_id DESC"
     return [_decorate(r) for r in conn.execute(sql, args)]
+
+
+def path_shared(conn: sqlite3.Connection, path: str, file_id: int) -> bool:
+    """Ban ghi file khac cung tro toi duong dan nay tren storage (khi xoa / ghi de phai chua lai)."""
+    return conn.execute("SELECT 1 FROM files WHERE file_id != ? AND (storage_path = ? OR proxy_path = ?)",
+                        (file_id, path, path)).fetchone() is not None
 
 
 def get_file(conn: sqlite3.Connection, file_id: int) -> dict | None:

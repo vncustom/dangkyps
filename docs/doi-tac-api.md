@@ -94,6 +94,8 @@ Khi lật trang với `assetFormStatus=1` hoặc `missing=1`: phiếu vừa ghi 
 
 Trả về `{"files": [...], "total", "page", "pageSize"}`; mỗi file có cấu trúc giống trường `file` của phiếu.
 
+Video cũ có thể được admin dọn khỏi storage: khi đó `videoDeletedAt` có giá trị và `storagePath` rỗng (thông tin file và phiếu vẫn còn).
+
 ### 3.3 `PATCH /tickets/{soPhieu}/assetform`
 
 ```json

@@ -1,7 +1,7 @@
 @echo off
 rem Chay web Dang ky phat song.
 rem   run.bat [port] [auto]      mac dinh port 8004
-rem   auto = che do chay nen (Task Scheduler): khong pause, ghi log vao logs\app.log,
+rem   auto = che do chay nen (Task Scheduler): khong pause, ghi log vao logs\ (app.log, console.log),
 rem          tu chay lai sau 10 giay neu app dung bat ngo.
 setlocal
 cd /d "%~dp0"
@@ -59,10 +59,13 @@ goto :eof
 
 :auto
 if not exist "logs" mkdir "logs"
+rem App tu ghi va xoay vong logs\app.log (LOG_MAX_MB, LOG_BACKUPS trong .env).
+rem logs\console.log chi chua thong bao luc khoi dong va loi lam app dung.
+if not defined LOG_FILE set "LOG_FILE=logs\app.log"
 :autoloop
-for %%F in ("logs\app.log") do if exist "%%~F" if %%~zF GTR 20000000 move /y "logs\app.log" "logs\app.old.log" >nul
-echo [%date% %time%] Khoi dong app, cong %PORT% >> "logs\app.log"
-".venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port %PORT% >> "logs\app.log" 2>&1
-echo [%date% %time%] App dung (ma %errorlevel%), chay lai sau 10 giay >> "logs\app.log"
+for %%F in ("logs\console.log") do if exist "%%~F" if %%~zF GTR 5000000 move /y "logs\console.log" "logs\console.old.log" >nul
+echo [%date% %time%] Khoi dong app, cong %PORT% >> "logs\console.log"
+".venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port %PORT% >> "logs\console.log" 2>&1
+echo [%date% %time%] App dung (ma %errorlevel%), chay lai sau 10 giay >> "logs\console.log"
 ping -n 11 127.0.0.1 >nul
 goto :autoloop

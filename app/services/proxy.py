@@ -45,7 +45,14 @@ def store_new(storage: StorageBackend, local_file: Path, file_name: str, file_id
     """Day proxy vua tao len proxy/. Tra ve {path, base, size} de luu vao bang files."""
     with _lock:
         base, remote = _free(storage, _candidates(base_name(file_name), file_id))
-        storage.put(local_file, remote)
+        try:
+            storage.put(local_file, remote)
+        except Exception:
+            try:
+                storage.delete(remote)   # don ban do dang
+            except Exception:  # noqa: BLE001
+                pass
+            raise
     return {"path": remote, "base": base, "size": local_file.stat().st_size}
 
 

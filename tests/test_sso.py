@@ -76,7 +76,7 @@ def test_sso_slo_logout_when_dashboard_says_invalid(monkeypatch):
     import htv_sso_fastapi as sso
     c = _client()
     c.post("/api/auth/sso", data={"token": _token("tech1")})
-    monkeypatch.setattr(app.state, "sso_interval", -1)  # ep check moi request
+    monkeypatch.setitem(app.state._state, "sso_interval", -1)  # ep check moi request
     monkeypatch.setattr(sso, "_check_slo", lambda *a: False)
     assert c.get("/files").status_code == 303
     monkeypatch.setattr(sso, "_check_slo", lambda *a: True)
@@ -85,7 +85,7 @@ def test_sso_slo_logout_when_dashboard_says_invalid(monkeypatch):
 
 def test_sso_multiple_dashboard_urls(monkeypatch):
     import htv_sso_fastapi as sso
-    monkeypatch.setattr(app.state, "sso_servers", ["http://10.1.1.215", "http://ttphtl.htv.com.vn"])
+    monkeypatch.setitem(app.state._state, "sso_servers", ["http://10.1.1.215", "http://ttphtl.htv.com.vn"])
     r = _client().get("/login/sso")
     assert r.headers["location"].startswith("http://10.1.1.215/login?next=")  # URL dau tien dung de chuyen huong
 
@@ -104,6 +104,6 @@ def test_sso_multiple_dashboard_urls(monkeypatch):
     monkeypatch.setattr(sso.httpx, "get", fake_get)
     c = _client()
     c.post("/api/auth/sso", data={"token": _token("tech1")})
-    monkeypatch.setattr(app.state, "sso_interval", -1)
+    monkeypatch.setitem(app.state._state, "sso_interval", -1)
     assert c.get("/files").status_code == 200
     assert called == ["http://10.1.1.215/sso/session", "http://ttphtl.htv.com.vn/sso/session"]

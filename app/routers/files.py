@@ -20,7 +20,11 @@ ky_thuat = require_roles("ky_thuat")
 @router.get("/files")
 def files_page(request: Request, user: dict = Depends(ky_thuat),
                conn: sqlite3.Connection = Depends(get_db)):
-    return render(request, "files.html", user, files=domain.list_files(conn),
+    files = domain.list_files(conn)
+    active = upload.active_ids()
+    can_retry = {f["file_id"] for f in files
+                 if f["status"] != "ready" and f["file_id"] not in active and upload.file_tmp(f["file_id"]).exists()}
+    return render(request, "files.html", user, files=files, active=active, can_retry=can_retry,
                   units=config.UNITS, default_format=config.DEFAULT_VIDEO_FORMAT,
                   qc_specs={name: v["spec"] for name, v in config.VIDEO_FORMATS.items()})
 
@@ -90,6 +94,26 @@ def upload_finish(upload_id: str, user: dict = Depends(ky_thuat),
     return JSONResponse(result)
 
 
+@router.post("/files/{file_id}/reprocess")
+def reprocess_file(file_id: int, user: dict = Depends(ky_thuat),
+                   conn: sqlite3.Connection = Depends(get_db)):
+    """Xu ly lai file loi / bi ket tu ban tam con tren server, khong phai upload lai."""
+    f = domain.get_file(conn, file_id)
+    if not f:
+        raise HTTPException(404, "Không tìm thấy file")
+    if f["status"] == "ready":
+        raise HTTPException(400, "File đã xử lý xong")
+    tmp = upload.file_tmp(file_id)
+    if not tmp.exists():
+        raise HTTPException(400, "Không còn bản tạm trên server, hãy Xóa file rồi Upload lại")
+    if not upload.claim(file_id):
+        raise HTTPException(400, "File đang được xử lý")
+    conn.execute("UPDATE files SET status = 'processing', status_msg = '' WHERE file_id = ?", (file_id,))
+    conn.commit()  # phai commit truoc khi luong nen doc
+    upload.start_processing(file_id, str(tmp), f["file_name"], verify=True)
+    return RedirectResponse("/files", status_code=303)
+
+
 @router.post("/files/{file_id}/delete")
 def delete_file(file_id: int, user: dict = Depends(ky_thuat),
                 conn: sqlite3.Connection = Depends(get_db)):
@@ -98,14 +122,15 @@ def delete_file(file_id: int, user: dict = Depends(ky_thuat),
         raise HTTPException(404, "Không tìm thấy file")
     if f["so_phieu"]:
         raise HTTPException(400, f"File đã gắn vào phiếu {f['so_phieu']}, không thể xóa")
-    if f["status"] == "processing":
+    if file_id in upload.active_ids():
         raise HTTPException(400, "File đang xử lý, thử lại sau")
     storage = get_storage(get_settings(conn))
     for remote in (f["storage_path"], f["proxy_path"], f["thumb_path"]):
-        if remote:
+        if remote and not domain.path_shared(conn, remote, file_id):
             try:
                 storage.delete(remote)
             except Exception:
                 pass
+    upload.file_tmp(file_id).unlink(missing_ok=True)
     conn.execute("DELETE FROM files WHERE file_id = ?", (file_id,))
     return RedirectResponse("/files", status_code=303)

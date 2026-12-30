@@ -37,7 +37,7 @@ TABLES = {
     "files": (("file_id",), {
         "file_id": _INT,
         **_cols("file_name md5 duration_tc codec unit storage_path proxy_path proxy_base thumb_path"
-                " uploaded_by uploaded_at tech_checked_by tech_checked_at status status_msg qc_result qc_json video_format",
+                " uploaded_by uploaded_at tech_checked_by tech_checked_at status status_msg qc_result qc_json video_format video_deleted_at video_deleted_by",
                 _TEXT),
         **_cols("size_bytes proxy_size", _BIG),
         **_cols("duration_sec fps", _REAL),
@@ -56,7 +56,8 @@ TABLES = {
 }
 _SEQUENCES = ("files", "tickets")   # bo dem AUTOINCREMENT can giu khi chuyen may
 # Cot them sau: dong cu tren SQL Server con NULL, khi nap ve thay bang gia tri nay (SQLite khai bao NOT NULL)
-_PULL_DEFAULTS = {("files", "video_format"): "'4K'", ("tickets", "assetform_status"): "0"}
+_PULL_DEFAULTS = {("files", "video_format"): "'4K'", ("tickets", "assetform_status"): "0",
+                  ("files", "video_deleted_at"): "''", ("files", "video_deleted_by"): "''"}
 
 _lock = threading.Lock()
 _stop = threading.Event()

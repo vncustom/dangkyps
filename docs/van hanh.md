@@ -222,7 +222,7 @@ Checklist lần đầu (đăng nhập bằng tài khoản admin):
 `setup.bat` đã tạo tác vụ Task Scheduler `DangKyPhatSong` chạy **`run.bat <cổng> auto`** khi bật máy (trễ 30 giây cho mạng sẵn sàng). Chế độ `auto` của `run.bat`:
 
 - không `pause`, chạy nền không cần cửa sổ;
-- ghi log vào `logs\app.log` (quá 20 MB tự chuyển thành `app.old.log`);
+- ghi log vào `logs\app.log`, tự xoay vòng khi đầy (mục 7.4);
 - app dừng bất ngờ thì **tự chạy lại sau 10 giây**.
 
 Điều khiển:
@@ -268,11 +268,19 @@ Dừng app (hoặc chọn lúc không ai upload) rồi chép:
 
 - Ổ chứa `data\`: file đang upload nằm ở `data\tmp` đến khi đẩy xong lên FTP. Ổ đầy → upload lỗi.
 - Dung lượng FTP storage: tự theo dõi phía FTP.
-- Khi **không có ai upload** và không có file nào trạng thái "Đang xử lý", có thể xóa mọi `*.part` trong `data\tmp` (là file tạm của lần upload/xử lý lỗi). Mỗi lần khởi động lại app, upload dở dang bị đứt cũng được tự dọn.
+- Trang **Dọn video** (admin) cho biết số video đang lưu, tổng dung lượng và chỗ trống của ổ chứa `data\` (mục 7.9).
+- File tạm trong `data\tmp` được **tự dọn**, không cần xóa tay (mục 7.10).
 
 ### 7.4 Log
 
-Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); khi chạy tay bằng `run.bat` log hiện trên cửa sổ. Khi cần điều tra lỗi, đọc log quanh thời điểm lỗi; lỗi xử lý file (thumbnail, đẩy lên FTP) cũng hiện ở cột **Trạng thái** của file trên trang Upload.
+Khi chạy tự động:
+
+| File | Nội dung | Dung lượng tối đa |
+|---|---|---|
+| `logs\app.log`, `app.log.1` … `app.log.5` | Log truy cập và log ứng dụng, có ngày giờ; `.1` là file cũ gần nhất | 10 MB × 6 = **khoảng 60 MB**, đầy thì file cũ nhất bị bỏ |
+| `logs\console.log`, `console.old.log` | Thông báo lúc khởi động và lỗi làm app dừng | cắt khi quá 5 MB, mỗi lần app khởi động lại |
+
+Đổi giới hạn bằng `LOG_MAX_MB`, `LOG_BACKUPS` trong `.env`. Khi chạy tay bằng `run.bat` log chỉ hiện trên cửa sổ. Khi cần điều tra lỗi, đọc log quanh thời điểm lỗi; lỗi xử lý file (thumbnail, đẩy lên FTP) cũng hiện ở cột **Trạng thái** của file trên trang Upload.
 
 ### 7.5 Quản lý người dùng
 
@@ -303,6 +311,42 @@ Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); 
 - Log ghi lại máy nào đã ghi phiếu nào (dòng `Doi tac [...] ghi phieu ...`).
 - Xác thực chữ ký dùng thư viện mã hóa có sẵn của Windows, nên app phải chạy trên Windows.
 
+### 7.9 Quản lý và dọn video (trang **Dọn video**, chỉ admin)
+
+**Xóa theo tiêu chí:** lọc theo ngày upload, "cũ hơn N ngày", kết quả duyệt, đã gắn phiếu hay chưa, loại HD/4K, đơn vị, tên file → **Tìm** → tick các file → **Xóa video đã chọn**.
+
+- Chỉ xóa **file video** (gốc và proxy) trên storage, **không khôi phục được**. Thông tin file, thumbnail, kết quả duyệt, phiếu vẫn còn; trang duyệt và phiếu báo "Video đã được xóa".
+- Không xóa được video của phiếu có ngày phát sóng **từ hôm nay trở đi**, và file đang xử lý. Cần xóa thì bỏ file ra khỏi phiếu trước.
+- File đã xóa video không nạp vào phiếu và không đổi kết quả duyệt được.
+- Nếu đã xóa tay file trên FTP, tick ô **File không còn trên storage…** để cập nhật lại danh sách. Nếu không tick mà app báo "Không thấy … trên storage", kiểm tra cấu hình ở trang Storage.
+
+**Tự động dọn** (mặc định **tắt**, mặc định **30 ngày**):
+
+- Số ngày tính từ mốc muộn hơn giữa ngày upload và ngày phát sóng.
+- Mặc định chỉ xóa file đã có kết quả duyệt (Đạt / Không đạt); tick **Gồm cả file chưa duyệt xong** nếu muốn xóa cả số còn lại.
+- Trước khi bật: nhập số ngày, **Lưu** khi chưa tick bật, bấm **Xem danh sách** để biết file nào sẽ bị xóa, rồi mới tick **Bật tự dọn** và Lưu.
+- Lượt đầu chạy từ **ngày hôm sau**, sau đó mỗi ngày một lần (app kiểm tra 10 phút một lần). Kết quả lượt gần nhất hiện trên trang; từng file bị xóa ghi trong log.
+- Chỉ **máy đã bấm Lưu** mới chạy (máy test dùng chung database không tự xóa). Đổi server thì vào trang này bấm Lưu lại.
+- Đang cấu hình SQL Server mà mất kết nối thì lượt tự dọn được hoãn.
+
+### 7.10 File lỗi, file bị kẹt và file tạm
+
+Trên trang **Upload** (kỹ thuật, MOD, admin):
+
+| Trạng thái | Nghĩa | Cách xử lý |
+|---|---|---|
+| **Lỗi** | Tạo thumbnail / proxy hoặc đẩy lên storage thất bại. File đang xử lý dở khi app khởi động lại cũng chuyển thành Lỗi | Sửa nguyên nhân → **Xử lý lại** (dùng bản tạm trên server, không phải upload lại), hoặc **Xóa** |
+| **Bị kẹt** | Ghi là đang xử lý nhưng server này không xử lý và không giữ bản tạm | **Xóa** rồi upload lại. Nếu có hai máy chạy app chung database thì có thể máy kia đang xử lý – kiểm tra trước khi xóa |
+
+**Xử lý lại** kiểm tra MD5 của bản tạm trước, và ghi đè đúng đường dẫn lần trước nên không tạo bản thừa trên storage.
+
+File tạm (`data\tmp`) app tự dọn, kể cả khi tự dọn video đang tắt:
+
+- File không còn ai dùng: xóa sau **1 ngày**.
+- Bản tạm của file **Lỗi**: giữ **7 ngày** (`TMP_KEEP_DAYS` trong `.env`), sau đó xóa; khi đó chỉ còn cách Xóa file rồi upload lại.
+
+Admin xem và xóa ngay ở trang **Dọn video**, khung **File tạm trên server**.
+
 ## 8. Cập nhật phiên bản mới
 
 1. Chọn lúc không có ai upload. Dừng app (`schtasks /end /tn DangKyPhatSong`).
@@ -320,7 +364,8 @@ Khi chạy tự động, log nằm ở `logs\app.log` (và `logs\app.old.log`); 
 | Máy khác không vào được web | Firewall chưa mở cổng (chạy lại `setup.bat`); app chưa chạy (xem `logs\app.log`, `schtasks /query /tn DangKyPhatSong`); sai IP |
 | Bật máy xong app không tự chạy | Task `DangKyPhatSong` chưa có hoặc Python cài riêng cho 1 user (nằm trong `C:\Users\...`) → cài Python cho mọi người dùng rồi chạy lại `setup.bat` |
 | Báo `Không tìm thấy ffprobe` khi upload | Thiếu thư mục `ffmpeg\` hoặc sai `FFMPEG_DIR` |
-| File ở trạng thái **Lỗi** (cột Trạng thái hiện lý do) | Thường do FTP lỗi (sai mật khẩu, hết dung lượng, mất kết nối) hoặc file không đọc được. Sửa nguyên nhân, bấm **Xóa** file đó rồi upload lại. File tạm của lần lỗi còn ở `data\tmp` (xóa theo mục 7.3) |
+| File ở trạng thái **Lỗi** (cột Trạng thái hiện lý do) | Thường do FTP lỗi (sai mật khẩu, hết dung lượng, mất kết nối) hoặc file không đọc được. Sửa nguyên nhân, bấm **Xử lý lại** ở trang Upload (mục 7.10). Nếu vẫn lỗi hoặc không có nút đó: **Xóa** rồi upload lại |
+| File **Bị kẹt** | App tắt giữa chừng và không còn bản tạm trên server này. **Xóa** rồi upload lại |
 | Trang Storage → Kiểm tra kết nối lỗi | Sai host/port/user/pass, FTP chặn IP server, hoặc thiếu quyền tạo thư mục/ghi |
 | Folder trên FTP hiển thị ký tự lạ | Tên folder đã được bỏ dấu (`BanChuyendeKhoagiao`). Folder lỗi font còn lại là của bản cũ → xóa tay trên FTP. Tên **file** tiếng Việt vẫn có thể lỗi font tùy FTP server – nên đặt tên file không dấu |
 | Upload báo `MD5 không khớp` | File bị lỗi khi truyền hoặc bị sửa sau khi Check → Check và Upload lại. Lặp lại nhiều lần → kiểm tra mạng / ổ đĩa của máy kỹ thuật |

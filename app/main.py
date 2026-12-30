@@ -7,9 +7,9 @@ from starlette.middleware.sessions import SessionMiddleware
 
 from app import config
 from app.db import db_session, init_db
-from app.routers import admin, auth, devices, files, media_stream, partner, review, tickets
+from app.routers import admin, auth, devices, files, maintenance, media_stream, partner, review, tickets
 from app.routers import print as print_router
-from app.services import mssql_sync, upload
+from app.services import cleanup, logs, mssql_sync, upload
 from app.security import LoginRequired, resolve_sso_user
 from app.services.importer import ensure_admins, import_users_csv
 from app.web import render
@@ -18,14 +18,18 @@ from htv_sso_fastapi import init_sso
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
+    logs.setup()
     init_db()
     mssql_sync.start()  # nap du lieu tu SQL Server truoc; loi thi dung SQLite local
     with db_session() as conn:  # lan chay dau: tu nap user tu CSV
         if conn.execute("SELECT 1 FROM users LIMIT 1").fetchone() is None and config.USERS_CSV.exists():
             import_users_csv(conn)
         ensure_admins(conn)  # moi lan khoi dong: dam bao cac tai khoan trong ADMIN_USERS co quyen admin
+    upload.recover_interrupted()  # file dang xu ly do thi chuyen sang loi de Xu ly lai
     upload.cleanup_incomplete()  # don file tam cua cac upload bi dut
+    cleanup.start()     # tu don video cu (neu admin da bat)
     yield
+    cleanup.stop()
     mssql_sync.stop()
 
 
@@ -46,7 +50,7 @@ init_sso(app, secret_key=config.HTV_SSO_SECRET, sso_server_url=config.HTV_SSO_SE
          verify_slo=config.HTV_SSO_VERIFY_SLO)
 app.mount("/static", NoCacheStaticFiles(directory=str(config.BASE_DIR / "app" / "static")), name="static")
 
-for module in (auth, files, review, tickets, print_router, media_stream, devices, partner, admin):
+for module in (auth, files, review, tickets, print_router, media_stream, devices, partner, admin, maintenance):
     app.include_router(module.router)
 
 
