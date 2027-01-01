@@ -13,6 +13,8 @@
     const form = note.closest('form');
     const input = form.assetform_id, loaded = form.assetform_id_loaded;
     form.querySelector('#assetform-status').value = 'False';
+    const code = form.code_chuong_trinh, codeLoaded = form.code_chuong_trinh_loaded;
+    if (code.value.trim() === codeLoaded.value.trim()) code.value = codeLoaded.value = t.codeChuongTrinh;
     if (!t.assetFormId) {   // doi tac bo yeu cau ma khong cap ID
       form.querySelector('#request-etere').disabled = false;
       note.textContent = 'Đối tác đã bỏ yêu cầu cấp ID. Có thể bấm Cấp ID Etere lại.';

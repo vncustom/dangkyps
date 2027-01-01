@@ -1,4 +1,4 @@
-"""API cho app cua doi tac: doc phieu / tinh trang duyet, ghi AssetForm ID va AssetForm Status.
+"""API cho app cua doi tac: doc phieu / tinh trang duyet, ghi AssetForm ID, AssetForm Status va Code chuong trinh.
 
 Xac thuc: chu ky cua may da dang ky (services/device_auth.py, routers/devices.py). Khong dung cookie.
 Tai lieu cho doi tac: docs/doi-tac-api.md. Doi cau truc tra ve = hong app doi tac, chi them truong.
@@ -15,14 +15,14 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from app import config
 from app.db import get_db, now_str
 from app.routers.tickets import set_proxy_prefix
-from app.services import device_auth, domain
+from app.services import device_auth, domain, ticket_code
 
 router = APIRouter(prefix="/api/partner/v1")
 log = logging.getLogger("uvicorn.error")
 
 MAX_BODY = 10_000
 MAX_ASSETFORM_ID = 100
-WRITABLE = ("assetFormId", "assetFormStatus")   # chi hai truong nay ghi duoc
+WRITABLE = ("assetFormId", "assetFormStatus", "codeChuongTrinh")   # chi cac truong nay ghi duoc
 TICKET_SELECT = """
 SELECT t.*, COALESCE(NULLIF(u.full_name, ''), t.created_by) AS creator_name
 FROM tickets t LEFT JOIN users u ON u.username = t.created_by
@@ -114,6 +114,7 @@ def _ticket_dtos(conn: sqlite3.Connection, rows: list[sqlite3.Row]) -> list[dict
         "assetFormStatus": bool(t["assetform_status"]),
         "kenh": t["kenh"],
         "tenChuongTrinh": t["ten_chuong_trinh"],
+        "codeChuongTrinh": t["code_chuong_trinh"],
         "ngayPhatSong": t["ngay_phat_song"],
         "theLoai": t["the_loai"],
         "theLoaiMoTa": config.THE_LOAI.get(t["the_loai"], ""),
@@ -222,13 +223,21 @@ def write_assetform(so_phieu: int, dev: dict = Depends(device), conn: sqlite3.Co
     if unknown:
         raise HTTPException(400, f"Trường không được phép: {', '.join(unknown)}")
     if not data:
-        raise HTTPException(400, "Gửi assetFormId và/hoặc assetFormStatus")
+        raise HTTPException(400, "Gửi assetFormId, assetFormStatus và/hoặc codeChuongTrinh")
     new_id, new_status = data.get("assetFormId"), data.get("assetFormStatus")
     if "assetFormId" in data and (not isinstance(new_id, str) or len(new_id.strip()) > MAX_ASSETFORM_ID
                                   or any(ord(c) < 32 for c in new_id.strip())):
         raise HTTPException(400, f"assetFormId phải là chuỗi tối đa {MAX_ASSETFORM_ID} ký tự")
     if "assetFormStatus" in data and not isinstance(new_status, bool):
         raise HTTPException(400, "assetFormStatus phải là true hoặc false")
+    new_code = data.get("codeChuongTrinh")
+    if "codeChuongTrinh" in data:
+        if not isinstance(new_code, str):
+            raise HTTPException(400, "codeChuongTrinh phải là chuỗi")
+        new_code = new_code.strip()
+        error = ticket_code.format_error(new_code)
+        if error:
+            raise HTTPException(400, error)
 
     t = _ticket_row(conn, so_phieu)
     asset_id = new_id.strip() if "assetFormId" in data else t["assetform_id"]
@@ -236,12 +245,19 @@ def write_assetform(so_phieu: int, dev: dict = Depends(device), conn: sqlite3.Co
         raise HTTPException(400, "Phiếu đã có AssetForm ID thì assetFormStatus phải là false")
     # ghi ID (khac rong) la het cho cap, du doi tac khong gui status
     status = False if asset_id else (new_status if "assetFormStatus" in data else bool(t["assetform_status"]))
-    changed = asset_id != t["assetform_id"] or status != bool(t["assetform_status"])
+    code = new_code if "codeChuongTrinh" in data else t["code_chuong_trinh"]
+    if code != t["code_chuong_trinh"]:
+        error = ticket_code.duplicate_error(conn, code, so_phieu)
+        if error:
+            raise HTTPException(409, error)
+    changed = (asset_id != t["assetform_id"] or status != bool(t["assetform_status"])
+               or code != t["code_chuong_trinh"])
     if changed:
+        conn.execute("UPDATE tickets SET assetform_id = ?, assetform_status = ?, code_chuong_trinh = ?"
+                     " WHERE so_phieu = ?", (asset_id, int(status), code, so_phieu))
         if t["file_id"] and asset_id != t["assetform_id"]:
             set_proxy_prefix(conn, t["file_id"], asset_id)
-        conn.execute("UPDATE tickets SET assetform_id = ?, assetform_status = ? WHERE so_phieu = ?",
-                     (asset_id, int(status), so_phieu))
-        log.info("Doi tac [%s %s] ghi phieu %s: AssetForm ID %r -> %r, Status %s", dev["id"], dev["name"],
-                 so_phieu, t["assetform_id"], asset_id, status)
-    return {"ok": True, "changed": changed, "soPhieu": so_phieu, "assetFormId": asset_id, "assetFormStatus": status}
+        log.info("Doi tac [%s %s] ghi phieu %s: AssetForm ID %r -> %r, Status %s, Code %r -> %r", dev["id"],
+                 dev["name"], so_phieu, t["assetform_id"], asset_id, status, t["code_chuong_trinh"], code)
+    return {"ok": True, "changed": changed, "soPhieu": so_phieu, "assetFormId": asset_id,
+            "assetFormStatus": status, "codeChuongTrinh": code}

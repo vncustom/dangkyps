@@ -1,10 +1,13 @@
 import csv
+import itertools
 import hashlib
 import json
 import os
 import sqlite3
 import subprocess
 import time
+
+import pytest
 
 from app import config
 from app.db import SCHEMA, db_session
@@ -57,8 +60,11 @@ def approve(file_id, bp="bpA", btv="btv1"):
         assert r.status_code == 303, r.text
 
 
+_codes = itertools.count(1)   # Code chuong trinh khong duoc trung giua cac phieu
+
+
 def new_ticket(sec, **over):
-    data = dict(assetform_id="458959", kenh="HTV7", ten_chuong_trinh="Teaser Ai đúng ai sai",
+    data = dict(code_chuong_trinh=f"TEST_{next(_codes):04d}", assetform_id="458959", kenh="HTV7", ten_chuong_trinh="Teaser Ai đúng ai sai",
                 ngay_phat_song="2026-10-14", the_loai="CT", nguon_cung_cap="HTV", ghi_chu="")
     data.update(over)
     return sec.post("/tickets/new", data=data)
@@ -380,20 +386,63 @@ def test_ticket_validation_and_autoincrement(login):
     assert page.status_code == 200 and "458959" in page.text
 
 
+def test_ticket_code_required_limited_unique(login):
+    sec = login("sec1")
+    html = sec.get("/tickets/new").text
+    assert 'placeholder="ví dụ: Thời tiết du ký (01/01/2027)"' in html
+    assert 'maxlength="32"' in html and 'placeholder="ví dụ: 02_TTDK_01012027"' in html
+
+    for bad, message in (("", "Chưa nhập Code chương trình"), ("   ", "Chưa nhập Code chương trình"),
+                         ("x" * 33, "tối đa 32 ký tự")):
+        r = new_ticket(sec, code_chuong_trinh=bad)
+        assert r.status_code == 400 and message in r.text, bad
+        r = new_ticket(sec, code_chuong_trinh=bad, assetform_id="", action="request_etere")
+        assert r.status_code == 400, bad
+    r = new_ticket(sec, code_chuong_trinh="", assetform_id="", action="request_etere")
+    assert "trước khi bấm Cấp ID Etere" in r.text
+
+    # bam Cap ID Etere: giu dung code nguoi dung nhap, ca phieu moi lan phieu dang sua
+    r = new_ticket(sec, code_chuong_trinh="02_CT1", assetform_id="", action="request_etere")
+    so1 = r.headers["location"].rsplit("/", 1)[1]
+    assert 'name="code_chuong_trinh" maxlength="32" value="02_CT1"' in sec.get(f"/tickets/{so1}").text
+    again = dict(kenh="HTV7", ten_chuong_trinh="x", ngay_phat_song="2027-01-01", the_loai="CT", nguon_cung_cap="HTV",
+                 code_chuong_trinh="02_CT2", code_chuong_trinh_loaded="02_CT1", action="request_etere")
+    assert sec.post(f"/tickets/{so1}/edit", data=again).status_code == 303
+    assert 'value="02_CT2"' in sec.get(f"/tickets/{so1}").text
+
+    assert new_ticket(sec, code_chuong_trinh="y" * 32).status_code == 303
+    so = new_ticket(sec, code_chuong_trinh="  02_TTDK_01012027 ").headers["location"].rsplit("/", 1)[1]
+    r = new_ticket(sec, code_chuong_trinh="02_ttdk_01012027")   # trung, khong phan biet hoa thuong
+    assert r.status_code == 400 and f"đã dùng ở phiếu {so}" in r.text
+
+    form = dict(kenh="HTV7", ten_chuong_trinh="x", ngay_phat_song="2027-01-01", the_loai="CT",
+                nguon_cung_cap="HTV", code_chuong_trinh_loaded="02_TTDK_01012027")
+    # luu lai chinh code cua minh thi khong tinh la trung
+    assert sec.post(f"/tickets/{so}/edit", data=dict(form, code_chuong_trinh="02_TTDK_01012027")).status_code == 303
+    r = sec.post(f"/tickets/{so}/edit", data=dict(form, code_chuong_trinh="Y" * 32))
+    assert r.status_code == 400 and "đã dùng ở phiếu" in r.text
+    assert "02_TTDK_01012027" in sec.get("/tickets?q=TTDK_0101").text
+    with pytest.raises(sqlite3.IntegrityError):   # CSDL cung chan trung (2 request cung luc)
+        with db_session() as conn:
+            conn.execute("UPDATE tickets SET code_chuong_trinh = ? WHERE so_phieu = ?", ("Y" * 32, so))
+
+
 def test_print_ticket(login, sample_videos):
     res = upload(login("tech1"), sample_videos["h264"], unit="Ban Chương trình")
     fid = res["file_id"]
     wait_ready(fid)
     approve(fid)
     sec = login("sec1")
-    so = new_ticket(sec, assetform_id="464277", ten_chuong_trinh="Teaser Ai đúng ai sai") \
+    so = new_ticket(sec, assetform_id="464277", ten_chuong_trinh="Teaser Ai đúng ai sai", code_chuong_trinh="02_IN_1") \
         .headers["location"].rsplit("/", 1)[1]
+    assert "Nạp file vào phiếu" in sec.get(f"/tickets/{so}").text
+    assert "return confirm('Nạp File" not in sec.get(f"/tickets/{so}").text
     sec.post(f"/tickets/{so}/attach", data={"file_id": fid})
     r = sec.get(f"/print/{so}")
     assert r.status_code == 200
     body = r.text
     for expected in (f"Số phiếu:</b> {so}", "Ngày phát sóng:</b> 14/10/2026", "Kênh:</b> HTV7",
-                     "Ban Chương trình", "Teaser Ai đúng ai sai", res["md5"], sample_videos["h264"].name,
+                     "Ban Chương trình", "Teaser Ai đúng ai sai", "Code chương trình:</b> 02_IN_1", res["md5"], sample_videos["h264"].name,
                      "464277", "Time code in", "Time code out", "Ban phụ trách duyệt:</b> Truong Ban A",
                      "Biên tập viên duyệt:</b> Bien Tap Mot", "Kiểm tra kỹ thuật:</b> Ky Thuat Mot",
                      "Phát lần", "Ngày hoàn chỉnh file", "Đơn vị hậu kỳ", "Phát Hình"):

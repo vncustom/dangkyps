@@ -48,7 +48,7 @@ TABLES = {
     "tickets": (("so_phieu",), {
         "so_phieu": _INT, "file_id": _INT, "assetform_status": _INT,
         **_cols("assetform_id kenh ten_chuong_trinh ngay_phat_song the_loai nguon_cung_cap ghi_chu"
-                " created_by created_at", _TEXT)}),
+                " created_by created_at code_chuong_trinh", _TEXT)}),
     "partner_devices": (("id",), {
         "id": _KEY.format(16),
         **_cols("name public_key registered_by registered_at last_seen_at last_ip", _TEXT)}),
@@ -57,6 +57,7 @@ TABLES = {
 _SEQUENCES = ("files", "tickets")   # bo dem AUTOINCREMENT can giu khi chuyen may
 # Cot them sau: dong cu tren SQL Server con NULL, khi nap ve thay bang gia tri nay (SQLite khai bao NOT NULL)
 _PULL_DEFAULTS = {("files", "video_format"): "'4K'", ("tickets", "assetform_status"): "0",
+                  ("tickets", "code_chuong_trinh"): "''",
                   ("files", "video_deleted_at"): "''", ("files", "video_deleted_by"): "''"}
 
 _lock = threading.Lock()

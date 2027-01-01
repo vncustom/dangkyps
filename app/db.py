@@ -94,7 +94,8 @@ CREATE TABLE IF NOT EXISTS tickets (
     file_id INTEGER REFERENCES files(file_id),
     created_by TEXT NOT NULL,
     created_at TEXT NOT NULL,
-    assetform_status INTEGER NOT NULL DEFAULT 0  -- 1 = da bam "Cap ID Etere", dang cho doi tac cap AssetForm ID
+    assetform_status INTEGER NOT NULL DEFAULT 0,  -- 1 = da bam "Cap ID Etere", dang cho doi tac cap AssetForm ID
+    code_chuong_trinh TEXT NOT NULL DEFAULT ''   -- khong trung nhau (phieu cu chua co thi de trong)
 );
 
 -- May cua doi tac duoc goi API. Chi luu khoa cong khai; khoa bi mat nam tren may doi tac.
@@ -174,6 +175,7 @@ _MIGRATIONS = [  # (bang, cot, DDL) - bo sung cot cho DB tao tu phien ban cu
     ("tickets", "assetform_status", "INTEGER NOT NULL DEFAULT 0"),
     ("files", "video_deleted_at", "TEXT NOT NULL DEFAULT ''"),
     ("files", "video_deleted_by", "TEXT NOT NULL DEFAULT ''"),
+    ("tickets", "code_chuong_trinh", "TEXT NOT NULL DEFAULT ''"),
 ]
 
 
@@ -192,6 +194,9 @@ def init_db() -> None:
         conn.execute("PRAGMA journal_mode = WAL")
         conn.executescript(SCHEMA)
         _migrate(conn)
+        # tao sau _migrate vi DB cu chua co cot; chan 2 request cung luc ghi trung code
+        conn.execute("CREATE UNIQUE INDEX IF NOT EXISTS idx_tickets_code ON tickets"
+                     "(code_chuong_trinh COLLATE NOCASE) WHERE code_chuong_trinh <> ''")
         _seed_sequence(conn, "tickets", config.TICKET_START)
         _seed_sequence(conn, "files", config.FILE_ID_START)
         conn.commit()

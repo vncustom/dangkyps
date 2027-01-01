@@ -33,6 +33,13 @@ h2 { font-size: 17px; margin: 18px 0 10px; }
 .btn.ok, button.ok { background: #389e0d; }
 .btn.ok:hover, button.ok:hover { background: #52c41a; }
 button:disabled { opacity: .5; cursor: not-allowed; }
+/* Check file / Upload: chua bam duoc thi xam han, den luot bam thi to mau va nhap nhay vien */
+#check-btn, #upload-btn { min-width: 130px; padding: 10px 22px; font-size: 15px; font-weight: 700; }
+#check-btn:disabled, #upload-btn:disabled { opacity: 1; background: #f0f0f0; color: #a6a6a6; border-color: var(--field-border); }
+#check-btn.ready:enabled { --pulse: rgba(22, 119, 255, .55); animation: pulse 1.4s ease-out infinite; }
+#upload-btn.ready:enabled { --pulse: rgba(56, 158, 13, .6); animation: pulse 1.4s ease-out infinite; }
+@keyframes pulse { 0% { box-shadow: 0 0 0 0 var(--pulse); } 70%, 100% { box-shadow: 0 0 0 10px transparent; } }
+@media (prefers-reduced-motion: reduce) { #check-btn.ready:enabled, #upload-btn.ready:enabled { animation: none; box-shadow: 0 0 0 3px var(--pulse); } }
 label { display: block; font-size: 12px; font-weight: 700; margin: 10px 0 4px; color: var(--text); }
 .req { color: var(--bad); }
 input[type=text], input[type=password], input[type=date], input[type=number], select, textarea {
@@ -44,6 +51,9 @@ input[readonly], textarea[readonly] { background: var(--bg); color: #434343; }
 .cols-4 { grid-template-columns: repeat(4, 1fr); }
 @media (max-width: 900px) { .cols-2, .cols-3, .cols-4 { grid-template-columns: 1fr; } }
 .span-2 { grid-column: span 2; } .span-3 { grid-column: span 3; }
+.title-code { grid-template-columns: 3fr 2fr; }
+.title-code input::placeholder { font-size: 13px; }
+@media (max-width: 900px) { .title-code { grid-template-columns: 1fr; } }
 table { width: 100%; border-collapse: collapse; font-size: 14px; }
 th { background: var(--subtle); text-align: left; padding: 9px 10px; position: sticky; top: 0; border-bottom: 1px solid var(--panel-border); }
 td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }

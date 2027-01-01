@@ -84,12 +84,16 @@ Hướng dẫn triển khai lên server chính thức, xóa dữ liệu test, ba
 - **Ban phụ trách** suy ra từ cột `ds_vai_tro` của CSV (`truong_ban`, `pho_ban`, `truong_phong`, `pho_phong`); chỉ duyệt file thuộc đơn vị của mình (`ds_ban` được quy đổi sang tên đơn vị chính thức qua `DS_BAN_TO_UNIT` trong `app/config.py`).
 - File được lập phiếu khi **cả** Ban phụ trách và Biên tập viên đánh giá Đạt; mỗi file chỉ gắn vào một phiếu.
 
+## Code chương trình
+
+Mỗi phiếu bắt buộc có **Code chương trình** (tối đa 32 ký tự, ví dụ `02_TTDK_01012027`), không được trùng với phiếu khác (không phân biệt hoa thường). Thư ký nhập trên trang phiếu; đối tác sửa được qua app của họ. Phiếu lập trước khi có trường này phải bổ sung code ở lần Cập nhật kế tiếp.
+
 ## Cấp AssetForm ID và app đối tác
 
-AssetForm ID không bắt buộc khi lập phiếu. Thư ký bấm **Cấp ID Etere** (bắt buộc đã có Tên chương trình và Thể loại) → **AssetForm Status** = `True`. App của đối tác thấy phiếu đang chờ, ghi AssetForm ID về và Status trở lại `False`.
+AssetForm ID không bắt buộc khi lập phiếu. Thư ký bấm **Cấp ID Etere** (bắt buộc đã có Tên chương trình, Code chương trình và Thể loại) → **AssetForm Status** = `True`. App của đối tác thấy phiếu đang chờ, ghi AssetForm ID về và Status trở lại `False`.
 
 - Trong lúc chờ, trang phiếu và danh sách phiếu tự hỏi lại 5 giây một lần và hiện ID, không cần F5.
-- Đối tác gọi qua API `/api/partner/v1`, đọc phiếu và tình trạng duyệt, chỉ ghi được AssetForm ID và AssetForm Status.
+- Đối tác gọi qua API `/api/partner/v1`, đọc phiếu và tình trạng duyệt, chỉ ghi được AssetForm ID, AssetForm Status và Code chương trình.
 - Chỉ máy đã đăng ký ở trang **Máy đối tác** (MOD / admin, tối đa 3 máy) mới gọi được; mỗi lời gọi được ký bằng khóa nằm trong kho khóa Windows của máy đó.
 - Tài liệu gửi đối tác: [`docs/doi-tac-api.md`](docs/doi-tac-api.md), [`docs/doi-tac-du-lieu.md`](docs/doi-tac-du-lieu.md); code mẫu: thư mục [`partner`](partner).
 
@@ -125,9 +129,9 @@ Yêu cầu thông số **File HD** (1080i50: 25 khung hình xen kẽ = 50 field 
 | Scan / Field order | Interlaced / Top (Upper) field first |
 | Color sampling | 4:2:2 hoặc 4:2:0 |
 | Video bitrate | 25–50 Mb/s (trung bình đo trên toàn file, dung sai 0,5%) |
-| Audio | PCM (không nén), stereo (tổng 2 kênh: 1 track stereo hoặc 2 track mono), 48 kHz, 16/24/32-bit |
+| Audio | PCM (không nén), 48 kHz, 16/24/32-bit. Số kênh / track chỉ hiển thị (INFO) |
 
-File MXF có 4 hay 8 track mono (kiểu XDCAM đủ kênh) sẽ báo FAIL mục "Audio format".
+File MXF có 4 hay 8 track mono (kiểu XDCAM đủ kênh) không bị báo FAIL; bản proxy để duyệt lấy 2 track đầu ghép thành stereo.
 
 Code: `app/static/js/qc-core.js` (MP4), `qc-mxf.js` (MXF), `md5.js`, `qc-worker.js`. DB cũ tự được bổ sung cột mới khi khởi động lại app (file đã upload trước đó được coi là 4K).
 

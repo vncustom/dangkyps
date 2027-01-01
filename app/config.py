@@ -141,7 +141,7 @@ QC_SPEC_HD = {
     "video_bitrate_min": 25_000_000,
     "video_bitrate_max": 50_000_000,
     "audio_rate": 48000,
-    "audio_channels": 2,            # tong so kenh (1 track stereo hoac 2 track mono); audio phai la PCM
+    # audio phai la PCM; so kenh / so track khong cham, chi hien thi
     "audio_bits": [16, 24, 32],
 }
 
@@ -154,6 +154,7 @@ VIDEO_FORMATS = {
 DEFAULT_VIDEO_FORMAT = "HD"
 
 # Danh muc
+CODE_CHUONG_TRINH_MAX = 32   # do dai toi da cua Code chuong trinh
 KENH_SONG = ["HTV7", "HTV8", "HTV9", "HTV1", "HTV2", "HTV3", "HTV4", "HTV Thể Thao"]
 NGUON_CUNG_CAP = ["HTV", "Sản xuất ngoài"]
 # Don vi (ban phu trach duyet) chon khi upload file; cung la ten folder tren storage.

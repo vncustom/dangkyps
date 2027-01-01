@@ -35,7 +35,10 @@
     <td colspan="7"><b>Đơn vị:</b> {{ don_vi }}</td>
     <td colspan="5"><b>Kênh:</b> {{ t.kenh }}</td>
   </tr>
-  <tr><td colspan="12"><b>Tên chương trình:</b> {{ t.ten_chuong_trinh }}</td></tr>
+  <tr>
+    <td colspan="8"><b>Tên chương trình:</b> {{ t.ten_chuong_trinh }}</td>
+    <td colspan="4" style="overflow-wrap:anywhere"><b>Code chương trình:</b> {{ t.code_chuong_trinh }}</td>
+  </tr>
   <tr><td colspan="12"><b>MD5:</b> {{ f.md5 if f else '' }}</td></tr>
   <tr>
     <td colspan="8" rowspan="2"><b>Tên File</b><br>{{ f.file_name if f else '' }}</td>
@@ -67,7 +70,7 @@
     <td colspan="6"><b>Kiểm tra kỹ thuật:</b> {{ tech.name if tech else '' }}<br><b>Ngày kiểm tra:</b> {{ tech.at|dt if tech else '' }}</td>
     <td colspan="2" class="center"><b>Đơn vị hậu kỳ:</b><br><span class="dots">..........................</span></td>
     <td colspan="2" class="center"><b>Phát Hình:</b><br><span class="dots">..........................</span></td>
-    <td colspan="2"><b>Mã số tiết mục (máy cấp)</b><br>{{ t.assetform_id }}</td>
+    <td colspan="2"><b>ID tiết mục</b><br>{{ t.assetform_id }}</td>
   </tr>
   <tr>
     <td colspan="12" class="tall"><b>Ban phụ trách duyệt:</b> {{ bp.name if bp else '' }}<br><b>Ngày kiểm duyệt:</b> {{ bp.at|dt if bp else '' }}</td>

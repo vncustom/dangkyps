@@ -1,6 +1,6 @@
-# Hướng dẫn cho đối tác: đọc phiếu phát sóng, cấp AssetForm ID
+# Hướng dẫn cho đối tác: đọc phiếu phát sóng, cấp AssetForm ID, sửa Code chương trình
 
-App của đối tác (giao diện tùy bạn) **đọc được** thông tin phiếu và tình trạng duyệt để cấp ID và thống kê, và **chỉ ghi được 2 trường** của phiếu: **AssetForm ID** và **AssetForm Status**. Không tải được file video.
+App của đối tác (giao diện tùy bạn) **đọc được** thông tin phiếu và tình trạng duyệt để cấp ID và thống kê, và **chỉ ghi được 3 trường** của phiếu: **AssetForm ID**, **AssetForm Status** và **Code chương trình**. Không tải được file video.
 
 - Địa chỉ gốc của API: `http://<máy chạy app>:8004/api/partner/v1` (hỏi quản trị địa chỉ thật).
 - Danh sách trường đọc / ghi, kèm tên bảng và cột: [doi-tac-du-lieu.md](doi-tac-du-lieu.md).
@@ -13,7 +13,7 @@ App của đối tác (giao diện tùy bạn) **đọc được** thông tin ph
 | Bước | Ai làm | AssetForm ID | AssetForm Status |
 |---|---|---|---|
 | Phiếu mới, chưa xin cấp | thư ký | rỗng | `False` |
-| Bấm **Cấp ID Etere** (bắt buộc đã có Tên chương trình và Thể loại) | thư ký | rỗng | `True` |
+| Bấm **Cấp ID Etere** (bắt buộc đã có Tên chương trình, Code chương trình và Thể loại) | thư ký | rỗng | `True` |
 | App đối tác thấy `True`, tạo asset trong Etere, ghi ID về | đối tác | có giá trị | `False` |
 
 1. Hỏi lặp lại (15–30 giây một lần): `GET /tickets?assetFormStatus=1`.
@@ -22,7 +22,7 @@ App của đối tác (giao diện tùy bạn) **đọc được** thông tin ph
 
 Ghi xong, trang phiếu đang mở của thư ký tự hiện ID sau vài giây.
 
-Lúc được xin cấp ID, phiếu chắc chắn có tên chương trình, thể loại, kênh, ngày phát sóng; **file có thể chưa được nạp** (`file` = `null`). Khi đã có ID, nút *Cấp ID Etere* trên web bị khóa.
+Lúc được xin cấp ID, phiếu chắc chắn có tên chương trình, code chương trình, thể loại, kênh, ngày phát sóng; **file có thể chưa được nạp** (`file` = `null`). Khi đã có ID, nút *Cấp ID Etere* trên web bị khóa.
 
 ## 2. Đăng ký máy (thay cho API key)
 
@@ -43,7 +43,7 @@ Khóa gắn với **tài khoản Windows** đã tạo nó: Task Scheduler / dị
 | `GET /tickets` | danh sách phiếu kèm file và tình trạng duyệt |
 | `GET /tickets/{soPhieu}` | một phiếu |
 | `GET /files` | mọi file đã upload kèm tình trạng duyệt, kể cả file chưa lên phiếu (thống kê) |
-| `PATCH /tickets/{soPhieu}/assetform` | ghi AssetForm ID / AssetForm Status |
+| `PATCH /tickets/{soPhieu}/assetform` | ghi AssetForm ID / AssetForm Status / Code chương trình |
 
 ### 3.1 `GET /tickets`
 
@@ -65,6 +65,7 @@ Kết quả xếp theo ngày phát sóng rồi số phiếu:
     "assetFormStatus": true,
     "kenh": "HTV7",
     "tenChuongTrinh": "Teaser Ai đúng ai sai",
+    "codeChuongTrinh": "02_TTDK_01012027",
     "ngayPhatSong": "2027-01-05",
     "theLoai": "CT",
     "theLoaiMoTa": "…",
@@ -102,14 +103,15 @@ Video cũ có thể được admin dọn khỏi storage: khi đó `videoDeletedA
 { "assetFormId": "ET-000123", "assetFormStatus": false }
 ```
 
-- Body là JSON UTF-8. Gửi một hoặc cả hai; trường không gửi giữ nguyên. **Trường khác bị từ chối** (400).
+- Body là JSON UTF-8. Gửi một hay nhiều trường; trường không gửi giữ nguyên. **Trường khác bị từ chối** (400).
 - `assetFormId`: chuỗi tối đa 100 ký tự; `""` để xóa ID đã cấp.
 - `assetFormStatus`: `true` / `false`. Ghi ID khác rỗng thì máy chủ **tự đặt `false`**; gửi ID kèm `true` bị từ chối.
+- `codeChuongTrinh`: sửa Code chương trình, ví dụ `{"codeChuongTrinh": "02_TTDK_01012027"}`. Tối đa 32 ký tự, không để trống (400). Code không được trùng phiếu khác, không phân biệt hoa thường (409).
 - Ghi đè giá trị đang có. Gọi lại cùng giá trị là an toàn (`"changed": false`).
 - Nếu phiếu đã nạp file, file proxy được đổi tên theo AssetForm ID mới.
 
 ```json
-{ "ok": true, "changed": true, "soPhieu": 12, "assetFormId": "ET-000123", "assetFormStatus": false }
+{ "ok": true, "changed": true, "soPhieu": 12, "assetFormId": "ET-000123", "assetFormStatus": false, "codeChuongTrinh": "02_TTDK_01012027" }
 ```
 
 ## 4. Ký mỗi lời gọi
@@ -181,7 +183,7 @@ var response = await new HttpClient().SendAsync(request);
 | File | Nội dung |
 |---|---|
 | `dkps_partner.py` | thư viện: khóa máy, ký, gọi API; chế độ dòng lệnh |
-| `dkps_partner_gui.pyw` | giao diện: phiếu chờ cấp ID (tự tải lại), cấp ID, tìm phiếu, thống kê, xuất CSV |
+| `dkps_partner_gui.pyw` | giao diện: phiếu chờ cấp ID (tự tải lại), cấp ID, sửa Code chương trình, tìm phiếu, thống kê, xuất CSV |
 
 Trỏ app tới máy chủ bằng biến môi trường `DKPS_URL`, hoặc sửa `DEFAULT_URL` trong `dkps_partner.py`:
 
@@ -212,7 +214,7 @@ for t in client.id_requests():
 done = client.files(review_state="dat")          # thống kê
 ```
 
-Lệnh khác: `list --missing`, `get 12`, `set 12 --asset-id ET-1`, `stats --from 2027-01-01 --to 2027-01-31`.
+Lệnh khác: `list --missing`, `get 12`, `set 12 --asset-id ET-1`, `set 12 --code 02_TTDK_01012027`, `stats --from 2027-01-01 --to 2027-01-31`.
 
 ## 6. Mã lỗi
 
@@ -226,7 +228,8 @@ Lỗi trả về dạng `{"detail": "mô tả"}`.
 | 401 `Giờ trên máy lệch quá 5 phút…` | đồng hồ sai | chỉnh giờ Windows |
 | 401 `Chữ ký không hợp lệ` | chuỗi ký khác lời gọi thực, chữ ký dạng DER, hoặc gửi lại chữ ký cũ | xem mục 4 |
 | 404 | không có phiếu | bỏ qua |
-| 413 | body quá lớn | chỉ gửi 2 trường |
+| 409 | Code chương trình đã dùng ở phiếu khác | đổi code khác |
+| 413 | body quá lớn | chỉ gửi các trường ở mục 3.3 |
 | 500, 502, 503 | lỗi tạm thời | thử lại sau, giãn dần |
 
 ## 7. Lưu ý an toàn

@@ -85,6 +85,7 @@
 | `created_by` | nvarchar(max) | có |
 | `created_at` | nvarchar(max) | có |
 | `assetform_status` | int | có |
+| `code_chuong_trinh` | nvarchar(max) | có |
 
 ## partner_devices — Máy đối tác
 

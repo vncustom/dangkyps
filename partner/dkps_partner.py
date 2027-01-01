@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Code mẫu cho đối tác: đọc phiếu đăng ký phát sóng, tình trạng duyệt; ghi AssetForm ID / AssetForm Status.
+"""Code mẫu cho đối tác: đọc phiếu đăng ký phát sóng, tình trạng duyệt; ghi AssetForm ID / AssetForm Status,
+sửa Code chương trình.
 
 Chỉ cần Windows + Python 3.8+, không phải cài thêm thư viện. Xem hướng dẫn: docs/doi-tac-api.md
 
@@ -12,6 +13,7 @@ Dùng từ dòng lệnh:
     python dkps_partner.py list --cho-cap-id  # phiếu thư ký đã bấm "Cấp ID Etere", đang chờ cấp
     python dkps_partner.py get 12
     python dkps_partner.py set 12 --asset-id ET-000123
+    python dkps_partner.py set 12 --code 02_TTDK_01012027
     python dkps_partner.py sync               # chạy thử, chưa ghi
     python dkps_partner.py sync --write       # cấp thật (sau khi đã viết create_in_etere)
     python dkps_partner.py watch --write      # chạy liên tục, tự cấp ID cho phiếu đang chờ
@@ -231,14 +233,16 @@ class DkpsClient:
             "from": date_from, "to": date_to,
         })
 
-    # ---- ghi: chỉ 2 trường ----
-    def write(self, so_phieu, asset_id=None, status=None):
+    # ---- ghi: chỉ 3 trường ----
+    def write(self, so_phieu, asset_id=None, status=None, code=None):
         """Chỉ gửi trường khác None. Ghi asset_id khác rỗng thì máy chủ tự đặt assetFormStatus = False."""
         body = {}
         if asset_id is not None:
             body["assetFormId"] = asset_id
         if status is not None:
             body["assetFormStatus"] = bool(status)
+        if code is not None:   # tối đa 32 ký tự, không để trống, trùng phiếu khác thì máy chủ báo 409
+            body["codeChuongTrinh"] = code
         return self._request("PATCH", f"/tickets/{int(so_phieu)}/assetform", body=body)
 
     def issue(self, so_phieu, asset_id):
@@ -249,7 +253,7 @@ class DkpsClient:
 def create_in_etere(ticket):
     """ĐỐI TÁC VIẾT PHẦN NÀY: tạo (hoặc tìm) asset trong Etere cho phiếu, trả về AssetForm ID.
 
-    ticket["tenChuongTrinh"], ticket["theLoai"] chắc chắn có. ticket["file"] có thể là None (phiếu chưa nạp file);
+    ticket["tenChuongTrinh"], ticket["codeChuongTrinh"], ticket["theLoai"] chắc chắn có. ticket["file"] có thể là None (phiếu chưa nạp file);
     có file thì đối chiếu bằng ticket["file"]["fileName"] hoặc ticket["file"]["md5"].
 
     Trả về chuỗi AssetForm ID, hoặc None nếu chưa cấp được (lần hỏi sau sẽ thử lại).
@@ -323,10 +327,11 @@ def main():
     p.add_argument("--json", action="store_true", help="in đầy đủ dạng JSON")
     p = sub.add_parser("get", help="xem một phiếu")
     p.add_argument("so_phieu", type=int)
-    p = sub.add_parser("set", help="ghi AssetForm ID / Status cho một phiếu")
+    p = sub.add_parser("set", help="ghi AssetForm ID / Status / Code chương trình cho một phiếu")
     p.add_argument("so_phieu", type=int)
     p.add_argument("--asset-id")
     p.add_argument("--status", choices=["true", "false"])
+    p.add_argument("--code", help="Code chương trình mới (tối đa 32 ký tự)")
     for name, text in (("sync", "cấp ID cho các phiếu đang chờ (một lượt)"), ("watch", "chạy liên tục")):
         p = sub.add_parser(name, help=text)
         p.add_argument("--write", action="store_true", help="ghi thật; không có thì chỉ chạy thử")
@@ -352,15 +357,16 @@ def main():
             else:
                 for t in tickets:
                     asset = t["assetFormId"] or ("(chờ cấp)" if t["assetFormStatus"] else "-")
-                    print(f"{t['soPhieu']:<6} {t['ngayPhatSong']} {t['kenh']:<7} {asset:<14} {t['theLoai']:<4} {t['tenChuongTrinh']}")
+                    print(f"{t['soPhieu']:<6} {t['ngayPhatSong']} {t['kenh']:<7} {asset:<14} {t['theLoai']:<4}"
+                          f" {t.get('codeChuongTrinh', ''):<32} {t['tenChuongTrinh']}")
                 print(f"Tổng: {len(tickets)} phiếu")
         elif args.cmd == "get":
             dump(client.ticket(args.so_phieu))
         elif args.cmd == "set":
-            if args.asset_id is None and args.status is None:
-                ap.error("cần --asset-id và/hoặc --status")
+            if args.asset_id is None and args.status is None and args.code is None:
+                ap.error("cần --asset-id, --status và/hoặc --code")
             status = None if args.status is None else args.status == "true"
-            dump(client.write(args.so_phieu, args.asset_id, status))
+            dump(client.write(args.so_phieu, args.asset_id, status, args.code))
         elif args.cmd == "sync":
             print(f"{sync(client, args.write)} phiếu đang chờ cấp AssetForm ID")
         elif args.cmd == "watch":

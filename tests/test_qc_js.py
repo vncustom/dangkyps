@@ -149,13 +149,18 @@ def test_qc_hd_accepts_valid_mxf(options, tmp_path):
     ({"field": "bff"}, {"Field order"}),
     ({"field": "prog"}, {"Scan", "Field order"}),
     ({"bitrate": "80M"}, {"Video bitrate"}),
-    ({"audio": ("pcm_s24le",)}, {"Audio format"}),                       # mono
-    ({"audio": ("pcm_s24le",) * 4}, {"Audio format"}),
-    ({"audio": ()}, {"Audio compression", "Audio format", "Audio sample rate", "Audio bit depth"}),
+    ({"audio": ()}, {"Audio compression", "Audio sample rate", "Audio bit depth"}),
 ])
 def test_qc_hd_reports_wrong_parameters(options, expected, tmp_path):
     result, items = qc_hd(make_mxf(tmp_path / "bad.mxf", **options), tmp_path)
     assert result == "FAIL" and failed(items) == expected
+
+
+@pytest.mark.parametrize("tracks", [1, 4])   # mono, 4 track mono: so kenh khong con bi cham
+def test_qc_hd_does_not_judge_channel_count(tracks, tmp_path):
+    result, items = qc_hd(make_mxf(tmp_path / "ch.mxf", audio=("pcm_s24le",) * tracks), tmp_path)
+    assert result == "PASS", failed(items)
+    assert items["Audio format"]["status"] == "INFO" and items["Audio format"]["actual"].startswith(f"{tracks} kênh")
 
 
 def test_qc_hd_rejects_non_mxf(sample_videos, tmp_path):

@@ -27,6 +27,11 @@
     btn.disabled = !files.length || !unit.value || !files.every((f) => checked.has(key(f)));
     btn.title = unit.value ? '' : 'Chọn đơn vị (ban phụ trách duyệt) trước khi Upload';
     checkBtn.disabled = !files.length;
+    // lam noi buoc can bam tiep theo: Check file khi con file chua check, Upload khi da duoc bat (css .ready)
+    const needCheck = files.some((f) => !checked.has(key(f)));
+    checkBtn.classList.toggle('ready', needCheck);
+    checkBtn.classList.toggle('secondary', !needCheck);
+    btn.classList.toggle('ready', !btn.disabled);
   }
 
   function renderReport(panel, rep) {

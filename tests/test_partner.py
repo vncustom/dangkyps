@@ -193,7 +193,7 @@ def test_partner_issues_id(login, machines, sample_videos, clean_devices, tmp_pa
 
     r = call(m, "PATCH", path, {"assetFormId": "ET-000123", "assetFormStatus": False})
     assert r.json() == {"ok": True, "changed": True, "soPhieu": so, "assetFormId": "ET-000123",
-                        "assetFormStatus": False}
+                        "assetFormStatus": False, "codeChuongTrinh": mine["codeChuongTrinh"]}
     assert (ticket_row(so)["assetform_id"], ticket_row(so)["assetform_status"]) == ("ET-000123", 0)
     assert call(m, "PATCH", path, {"assetFormId": "ET-000123"}).json()["changed"] is False
     assert so not in [t["soPhieu"] for t in call(m, "GET", "/tickets?assetFormStatus=1").json()["tickets"]]
@@ -206,6 +206,36 @@ def test_partner_issues_id(login, machines, sample_videos, clean_devices, tmp_pa
     # thu ky chu dong xoa ID dang hien thi thi van xoa duoc
     assert edit(sec, so, assetform_id="", assetform_id_loaded="ET-000123").status_code == 303
     assert ticket_row(so)["assetform_id"] == ""
+
+
+def test_partner_edits_code(login, machines, clean_devices):
+    m = machines[0]
+    register(login("admin"), m)
+    sec = login("sec1")
+    so = so_of(new_ticket(sec, code_chuong_trinh="DT_CU_1"))
+    so_of(new_ticket(sec, code_chuong_trinh="DT_DA_CO"))
+    path = f"/tickets/{so}/assetform"
+    assert call(m, "GET", f"/tickets/{so}").json()["ticket"]["codeChuongTrinh"] == "DT_CU_1"
+    for bad in ("", "  ", "x" * 33, "a\nb", 5, None):
+        assert call(m, "PATCH", path, {"codeChuongTrinh": bad}).status_code == 400, bad
+    r = call(m, "PATCH", path, {"codeChuongTrinh": "dt_da_co"})
+    assert r.status_code == 409 and "đã dùng ở phiếu" in r.json()["detail"]
+    assert ticket_row(so)["code_chuong_trinh"] == "DT_CU_1"
+
+    r = call(m, "PATCH", path, {"codeChuongTrinh": " DT_MOI "})
+    assert r.json()["changed"] is True and r.json()["codeChuongTrinh"] == "DT_MOI"
+    assert ticket_row(so)["code_chuong_trinh"] == "DT_MOI"
+    assert ticket_row(so)["assetform_id"] == "458959"   # sua code khong dung den AssetForm ID
+    assert call(m, "PATCH", path, {"codeChuongTrinh": "DT_MOI"}).json()["changed"] is False
+
+    # thu ky mo trang truoc khi doi tac sua, bam Cap nhat: code moi khong bi ghi de
+    assert edit(sec, so, code_chuong_trinh="DT_CU_1", code_chuong_trinh_loaded="DT_CU_1").status_code == 303
+    assert ticket_row(so)["code_chuong_trinh"] == "DT_MOI"
+    # thu ky chu dong go code khac thi lay code cua thu ky
+    assert edit(sec, so, code_chuong_trinh="DT_TK", code_chuong_trinh_loaded="DT_MOI").status_code == 303
+    assert ticket_row(so)["code_chuong_trinh"] == "DT_TK"
+    # thu vien doi tac
+    assert "code" in m.DkpsClient.write.__code__.co_varnames
 
 
 def test_partner_statistics(login, machines, sample_videos, clean_devices, tmp_path):
@@ -232,13 +262,14 @@ def test_page_polls_assetform_status(login):
     sec = login("sec1")
     so = so_of(new_ticket(sec, assetform_id="", action="request_etere"))
     url = f"/api/tickets/assetform-status?so={so}&so=999999"
-    assert sec.get(url).json() == {str(so): {"assetFormId": "", "waiting": True}}
+    code = ticket_row(so)["code_chuong_trinh"]
+    assert sec.get(url).json() == {str(so): {"assetFormId": "", "codeChuongTrinh": code, "waiting": True}}
     assert f'data-waiting="{so}"' in sec.get(f"/tickets/{so}").text
     assert f'data-waiting="{so}"' in sec.get("/tickets").text
 
     with db_session() as conn:
         conn.execute("UPDATE tickets SET assetform_id = 'ET-9', assetform_status = 0 WHERE so_phieu = ?", (so,))
-    assert sec.get(url).json()[str(so)] == {"assetFormId": "ET-9", "waiting": False}
+    assert sec.get(url).json()[str(so)] == {"assetFormId": "ET-9", "codeChuongTrinh": code, "waiting": False}
     assert f'data-waiting="{so}"' not in sec.get(f"/tickets/{so}").text
     assert sec.get("/api/tickets/assetform-status").json() == {}
     assert make_client().get(url).status_code == 401

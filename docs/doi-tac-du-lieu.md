@@ -2,12 +2,13 @@
 
 Danh sách **toàn bộ** trường mà app đối tác đọc / ghi được qua API, kèm tên bảng và cột trong cơ sở dữ liệu (SQLite và SQL Server dùng cùng tên). Cách gọi: [doi-tac-api.md](doi-tac-api.md).
 
-## 1. Ghi được (chỉ 2 trường)
+## 1. Ghi được (chỉ 3 trường)
 
 | Trường JSON | Bảng.cột | Kiểu | Ý nghĩa |
 |---|---|---|---|
 | `assetFormId` | `tickets.assetform_id` | chuỗi ≤ 100 | mã do Etere cấp |
 | `assetFormStatus` | `tickets.assetform_status` | đúng/sai (0/1) | `true` = đang chờ cấp ID |
+| `codeChuongTrinh` | `tickets.code_chuong_trinh` | chuỗi 1–32 | Code chương trình, không trùng giữa các phiếu |
 
 Ghi ID khác rỗng thì `assetform_status` tự về `false`. Ngoài ra hệ thống tự cập nhật `partner_devices.last_seen_at`, `last_ip`, đổi tên file proxy theo ID mới (`files.proxy_path`) và ghi một dòng log máy nào đã sửa phiếu nào.
 
@@ -22,6 +23,7 @@ Ghi ID khác rỗng thì `assetform_status` tự về `false`. Ngoài ra hệ th
 | `assetFormStatus` | `tickets.assetform_status` | đang chờ cấp ID |
 | `kenh` | `tickets.kenh` | kênh sóng |
 | `tenChuongTrinh` | `tickets.ten_chuong_trinh` | tên chương trình |
+| `codeChuongTrinh` | `tickets.code_chuong_trinh` | Code chương trình (rỗng ở phiếu lập trước khi có trường này) |
 | `ngayPhatSong` | `tickets.ngay_phat_song` | `YYYY-MM-DD` |
 | `theLoai` | `tickets.the_loai` | mã thể loại, ví dụ `CT` |
 | `theLoaiMoTa` | (theo mã thể loại) | mô tả thể loại |

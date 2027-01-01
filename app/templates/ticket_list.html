@@ -5,21 +5,21 @@
 <div class="row" style="margin-bottom:12px">
   <a class="btn ok" href="/tickets/new">+ Thêm phiếu</a>
   <form method="get" class="row" style="margin-left:auto">
-    <input type="text" name="q" value="{{ q }}" placeholder="Số phiếu, AssetForm ID, tên chương trình, file..." style="width:340px">
+    <input type="text" name="q" value="{{ q }}" placeholder="Số phiếu, AssetForm ID, tên, code chương trình, file..." style="width:340px">
     <button type="submit">Tìm</button>{% if q %}<a class="btn secondary" href="/tickets">Bỏ lọc</a>{% endif %}
   </form>
 </div>
 <div class="table-wrap"><table>
-  <thead><tr><th>Thumbnail</th><th>Số phiếu</th><th>File ID</th><th>Ngày phát sóng</th><th>Kênh</th><th>AssetForm ID</th><th>Tên chương trình</th><th>File phát sóng</th><th>MD5</th><th></th></tr></thead>
+  <thead><tr><th>Thumbnail</th><th>Số phiếu</th><th>File ID</th><th>Ngày phát sóng</th><th>Kênh</th><th>AssetForm ID</th><th>Tên chương trình</th><th>Code chương trình</th><th>File phát sóng</th><th>MD5</th><th></th></tr></thead>
   <tbody>
   {% for t in tickets %}
   <tr>
     <td>{% if t.thumb_path %}<img class="thumb" src="/media/{{ t.file_id }}/thumb" alt="">{% else %}<div class="thumb"></div>{% endif %}</td>
     <td><b>{{ t.so_phieu }}</b></td><td>{{ t.file_id or '' }}</td><td>{{ t.ngay_phat_song|d }}</td><td>{{ t.kenh }}</td>
-    <td{% if t.assetform_status and not t.assetform_id %} data-waiting="{{ t.so_phieu }}"><span class="badge chua">Chờ cấp ID</span>{% else %}>{{ t.assetform_id }}{% endif %}</td><td>{{ t.ten_chuong_trinh }}</td><td>{{ t.file_name or '' }}</td><td class="mono">{{ t.md5 or '' }}</td>
+    <td{% if t.assetform_status and not t.assetform_id %} data-waiting="{{ t.so_phieu }}"><span class="badge chua">Chờ cấp ID</span>{% else %}>{{ t.assetform_id }}{% endif %}</td><td>{{ t.ten_chuong_trinh }}</td><td class="mono">{{ t.code_chuong_trinh }}</td><td>{{ t.file_name or '' }}</td><td class="mono">{{ t.md5 or '' }}</td>
     <td class="row"><a class="btn" href="/tickets/{{ t.so_phieu }}">Sửa</a> <a class="btn secondary" href="/print/{{ t.so_phieu }}" target="_blank">In phiếu</a></td>
   </tr>
-  {% else %}<tr><td colspan="10" class="muted">Chưa có phiếu nào.</td></tr>{% endfor %}
+  {% else %}<tr><td colspan="11" class="muted">Chưa có phiếu nào.</td></tr>{% endfor %}
   </tbody>
 </table></div>
 <script src="{{ asset('js/assetform.js') }}"></script>

@@ -31,7 +31,12 @@
         <div style="align-self:end">
           <button type="submit" name="action" value="request_etere" id="request-etere" {{ 'disabled' if waiting or etere_id }}>Cấp ID Etere</button></div>
         {% if waiting and not is_new %}<div class="span-3 alert warn" style="margin:0" role="status" data-waiting="{{ t.so_phieu }}">Đang chờ đối tác cấp AssetForm ID. Trang tự cập nhật khi có ID, không cần tải lại.</div>{% endif %}
-        <div class="span-3"><label>Tên chương trình *</label><input type="text" name="ten_chuong_trinh" value="{{ t.ten_chuong_trinh if t else '' }}" required></div>
+        {% set code = t.code_chuong_trinh if t else '' %}
+        <div class="span-3 grid title-code">
+        <div><label>Tên chương trình *</label><input type="text" name="ten_chuong_trinh" value="{{ t.ten_chuong_trinh if t else '' }}" placeholder="ví dụ: Thời tiết du ký (01/01/2027)" required></div>
+        <div><label>Code chương trình *</label><input type="text" name="code_chuong_trinh" maxlength="{{ code_max }}" value="{{ code }}" placeholder="ví dụ: 02_TTDK_01012027" required>
+          <input type="hidden" name="code_chuong_trinh_loaded" value="{{ loaded_code if loaded_code is defined else code }}"></div>
+        </div>
         <div class="span-3"><label>Thể loại *</label>
           <select name="the_loai" required><option value="">-- chọn --</option>{% for code, desc in the_loai.items() %}<option value="{{ code }}" {{ 'selected' if t and t.the_loai == code }}>{{ code }} ({{ desc }})</option>{% endfor %}</select></div>
         <div class="span-2"><label>File phát sóng{% if t and t.video_format %} ({{ t.video_format }}){% endif %}</label><input type="text" value="{{ t.file_name or '' if t else '' }}" readonly placeholder="(lấy từ file đã kiểm duyệt)"></div>
@@ -47,10 +52,11 @@
     <script>
     document.getElementById('request-etere').addEventListener('click', (ev) => {
       const form = ev.target.form;
-      if (form.ten_chuong_trinh.value.trim() && form.the_loai.value) return;
+      const missing = [form.ten_chuong_trinh, form.code_chuong_trinh, form.the_loai].find((el) => !el.value.trim());
+      if (!missing) return;
       ev.preventDefault();
-      alert('Nhập Tên chương trình và Thể loại trước khi bấm Cấp ID Etere.');
-      (form.ten_chuong_trinh.value.trim() ? form.the_loai : form.ten_chuong_trinh).focus();
+      alert('Nhập Tên chương trình, Code chương trình và Thể loại trước khi bấm Cấp ID Etere.');
+      missing.focus();
     });
     </script>
     <script src="{{ asset('js/assetform.js') }}"></script>
@@ -73,7 +79,7 @@
   <tr><td><b>{{ f.file_id }}</b></td>
     <td>{% if f.thumb_path %}<img class="thumb" src="/media/{{ f.file_id }}/thumb" alt="">{% endif %}</td>
     <td>{{ f.file_name }}</td><td><span class="badge format">{{ f.video_format }}</span></td><td class="mono">{{ f.md5 }}</td><td class="mono">{{ f.duration_tc }}</td><td>{{ f.unit }}</td>
-    <td><form method="post" action="/tickets/{{ t.so_phieu }}/attach" onsubmit="return confirm('Nạp File {{ f.file_id }} vào phiếu {{ t.so_phieu }}? Sau khi nạp, chỉ admin mới đổi được.')"><input type="hidden" name="file_id" value="{{ f.file_id }}"><button class="ok" type="submit">Nạp file vào phiếu</button></form></td></tr>
+    <td><form method="post" action="/tickets/{{ t.so_phieu }}/attach"><input type="hidden" name="file_id" value="{{ f.file_id }}"><button class="ok" type="submit">Nạp file vào phiếu</button></form></td></tr>
   {% else %}<tr><td colspan="8" class="muted">Chưa có file nào đã kiểm duyệt Đạt và chưa gắn phiếu.</td></tr>{% endfor %}
   </tbody>
 </table></div>

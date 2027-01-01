@@ -244,9 +244,9 @@
       // du sai 0.5% cho sai so lam tron thoi luong / stuffing
       bitrate ? judge(bitrate >= spec.video_bitrate_min * 0.995 && bitrate <= spec.video_bitrate_max * 1.005) : 'INFO');
     add('Audio compression', 'Uncompressed (PCM)', !sounds.length ? 'Không có audio' : pcm ? 'PCM' : 'Nén', judge(pcm));
-    add('Audio format', 'Stereo',
+    add('Audio format', 'Display only',
       sounds.length ? `${channels} kênh (${sounds.length} track: ${sounds.map((s) => s.channels || '?').join(' + ')})` : 'Không có audio',
-      judge(channels === spec.audio_channels));
+      'INFO');
     add('Audio sample rate', `${spec.audio_rate / 1000} kHz`, rates.length ? rates.map((r) => `${r} Hz`).join(', ') : NA,
       judge(rates.length === 1 && rates[0] === spec.audio_rate));
     add('Audio bit depth', `${spec.audio_bits.join(' / ')}-bit`, depths.length ? depths.map((d) => `${d}-bit`).join(', ') : NA,

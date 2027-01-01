@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Giao diện mẫu cho đối tác: xem phiếu chờ cấp ID, cấp AssetForm ID, tra phiếu, thống kê, xuất CSV.
+"""Giao diện mẫu cho đối tác: xem phiếu chờ cấp ID, cấp AssetForm ID, sửa Code chương trình, tra phiếu,
+thống kê, xuất CSV.
 
 Chạy: bấm đúp file này, hoặc: python dkps_partner_gui.pyw
 Cần Windows + Python 3.8+ (bộ cài python.org đã có Tkinter) và file dkps_partner.py cùng thư mục.
@@ -27,6 +28,7 @@ COLUMNS = [
     ("Ngày phát", 85, lambda t: "/".join(reversed(t["ngayPhatSong"].split("-")))),
     ("Kênh", 65, lambda t: t["kenh"]),
     ("Tên chương trình", 260, lambda t: t["tenChuongTrinh"]),
+    ("Code chương trình", 170, lambda t: t.get("codeChuongTrinh", "")),
     ("Thể loại", 70, lambda t: t["theLoai"]),
     ("Đơn vị", 150, lambda t: t["donVi"]),
     ("Định dạng", 70, lambda t: (t["file"] or {}).get("videoFormat", "")),
@@ -55,6 +57,7 @@ class App:
         self.v_from = tk.StringVar(value=date.today().isoformat())
         self.v_to = tk.StringVar(value=date.today().isoformat())
         self.v_asset = tk.StringVar()
+        self.v_code = tk.StringVar()
         self.status = tk.StringVar()
 
         top = ttk.Frame(root, padding=8)
@@ -97,6 +100,11 @@ class App:
         entry.pack(side="left", padx=4)
         entry.bind("<Return>", lambda e: self.issue())
         ttk.Button(give, text="Cấp ID", command=self.issue).pack(side="left")
+        ttk.Label(give, text="Code chương trình").pack(side="left", padx=(16, 0))
+        code_entry = ttk.Entry(give, textvariable=self.v_code, width=36)
+        code_entry.pack(side="left", padx=4)
+        code_entry.bind("<Return>", lambda e: self.save_code())
+        ttk.Button(give, text="Lưu code", command=self.save_code).pack(side="left")
         ttk.Label(root, textvariable=self.status, padding=8, anchor="w").pack(fill="x")
 
         if self.has_key():
@@ -149,6 +157,11 @@ class App:
 
     def fill(self, tickets):
         keep = self.tree.selection()
+        # ô Code chưa bị sửa thì sau khi tải lại phải theo giá trị mới trên phiếu, tránh lưu đè bằng giá trị cũ
+        old = self.tickets.get(keep[0], {}).get("codeChuongTrinh", "") if keep else ""
+        if keep and self.v_code.get() == old:
+            new = next((t.get("codeChuongTrinh", "") for t in tickets if str(t["soPhieu"]) == keep[0]), old)
+            self.v_code.set(new)
         self.tickets = {str(t["soPhieu"]): t for t in tickets}
         self.tree.delete(*self.tree.get_children())
         for iid, t in self.tickets.items():
@@ -161,6 +174,7 @@ class App:
         # tự tải lại giữ nguyên dòng đang chọn thì không xóa chữ đang gõ
         if sel and sel[0] != getattr(self, "selected_iid", None):
             self.v_asset.set(self.tickets[sel[0]]["assetFormId"])
+            self.v_code.set(self.tickets[sel[0]].get("codeChuongTrinh", ""))
         self.selected_iid = sel[0] if sel else None
 
     def load_waiting(self, quiet=False):
@@ -223,11 +237,31 @@ class App:
                 self.tickets.pop(sel[0], None)
                 self.tree.delete(sel[0])
                 self.v_asset.set("")
+                self.v_code.set("")
             else:
                 self.tree.item(sel[0], values=[get(ticket) for _, _, get in COLUMNS])
             self.status.set(f"Đã cấp {asset_id} cho phiếu {ticket['soPhieu']}.")
 
         self.run_bg(lambda client: client.issue(ticket["soPhieu"], asset_id), done)
+
+    def save_code(self):
+        sel = self.tree.selection()
+        code = self.v_code.get().strip()
+        if not sel or not code:
+            self.status.set("Chọn một phiếu và nhập Code chương trình.")
+            return
+        ticket = self.tickets[sel[0]]
+        if code == ticket.get("codeChuongTrinh", ""):
+            self.status.set("Code chương trình không đổi.")
+            return
+
+        def done(saved):
+            ticket["codeChuongTrinh"] = saved["codeChuongTrinh"]
+            if self.tree.exists(sel[0]):
+                self.tree.item(sel[0], values=[get(ticket) for _, _, get in COLUMNS])
+            self.status.set(f"Đã đổi Code chương trình của phiếu {ticket['soPhieu']} thành {code}.")
+
+        self.run_bg(lambda client: client.write(ticket["soPhieu"], code=code), done)
 
     def export(self):
         if not self.tickets:
